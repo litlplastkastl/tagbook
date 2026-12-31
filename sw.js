@@ -1,10 +1,10 @@
 // Made by tools/offline.py. Do not edit app/sw.js by hand.
 // Keeps a complete copy of the program in the browser. Projects are never touched here.
-const CACHE = 'tagbook-c80b244ccc01', FILES = {
- "css/app.css": "sha256-gFB4he4oaubC/Uah4GP/goZUrpgOOsvJQHR8sXUJlD8=",
+const CACHE = 'tagbook-79280462d142', FILES = {
+ "css/app.css": "sha256-4SfBT0kL8RjC2ndjDySb3oywp8rI32cGcESh6lGjZRs=",
  "./": "sha256-kzF9yJA1NJ7u+ffKdONDARBvMib2590dJrcXwQeFLc8=",
  "js/ai.js": "sha256-ceib7HqJWlYuJoAcuoT3XkcW0MmtLbvFY956RULdndA=",
- "js/app.js": "sha256-2pRQXTwn226lwDaD/4e62DN3TtvTMT8bwy5XHEXr8F0=",
+ "js/app.js": "sha256-189i+3oZjcT0jFpHxjGQS8iTqO1Fn96pHpJ9w/RWJB4=",
  "js/charts.js": "sha256-gfA5pXydFLeDe2u8GheEzW6E6Efrtr/43NrIYYLtHGY=",
  "js/excel.js": "sha256-M4/64rqf59SiVzC/Yp97VjVg0RPQ16De1BLi8rvrwZU=",
  "js/importers.js": "sha256-8a015NtG/VZEbMKSSjxpl3uN/debV4J8ZHLALacVArM=",
