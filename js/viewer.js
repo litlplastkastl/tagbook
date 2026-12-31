@@ -54,7 +54,14 @@ export class Viewer {
     for (let i = 1; i <= pdf.numPages; i++) { const v = (await pdf.getPage(i)).getViewport({ scale: 1 }); if (this.job !== job) return; this.sizes.push([v.width, v.height]); }
     this.layPdf();
   }
-  relayPdf() { const f = this.host.scrollTop / this.host.scrollHeight; this.layPdf(); this.host.scrollTop = f * this.host.scrollHeight; }
+  relayPdf() { // the spot in the middle of the view stays in the middle
+    const v = this.host.getBoundingClientRect(), y = v.top + this.host.clientHeight / 2, x = v.left + this.host.clientWidth / 2;
+    let n = [...this.sheet.children].findIndex(p => p.getBoundingClientRect().bottom > y); if (n < 0) n = this.sizes.length - 1;
+    const r = this.sheet.children[n]?.getBoundingClientRect(), whole = r && r.left >= v.left && r.right <= v.left + this.host.clientWidth;
+    const fy = r ? (y - r.top) / r.height : 0, fx = !r || whole ? .5 : (x - r.left) / r.width; this.layPdf();
+    const q = this.sheet.children[n]?.getBoundingClientRect(); if (!q) return;
+    this.host.scrollTop += q.top + fy * q.height - y; this.host.scrollLeft += q.left + fx * q.width - x;
+  }
   layPdf() {
     this.io?.disconnect(); this.sheet.replaceChildren(); this.segs = []; this.laidOut = this.host.clientWidth; const gen = this.gen = {};
     const room = Math.max(300, this.host.clientWidth - 260), base = Math.max(...this.sizes.map(s => s[0])); this.scale = Math.min(1.6, room / base) * this.zoom;

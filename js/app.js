@@ -4,6 +4,7 @@ import { Viewer } from './viewer.js';
 import { toast, fail, guard, dialog, confirmBox, prompt, field, check, select, busy } from './ui.js';
 import { ACCEPT, isSheet, importFile, readSheet, guessColumns, sheetDocs, transcriptFrom } from './importers.js';
 import { initTips } from './charts.js';
+import { offlineNote, startOffline } from './offline.js';
 import { ai, MODELS, suggestTags, summarizeDoc, roughCost } from './ai.js';
 import { tagsView, quotesView, statsView, reportView, exportDialog, summaryBox } from './views.js';
 
@@ -21,6 +22,7 @@ async function home() {
     h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: guard(newProject) }, 'New project'), canUseFolders && h('button', { class: 'btn', onclick: guard(async () => { await store.openFolder(await window.showDirectoryPicker({ mode: 'readwrite' })); start(); }) }, 'Open project folder'),
       h('button', { class: 'btn', onclick: guard(openCopy) }, 'Open a copy (.zip)'), h('button', { class: 'btn quiet', onclick: guard(sample) }, 'Try it with a sample project')),
     !canUseFolders && h('p', { class: 'small' }, 'This browser can only keep projects inside itself. To save in a folder, or one synced by Google Drive, OneDrive or Dropbox, use Chrome or Edge on a computer.'),
+    offlineNote,
     recents.length > 0 && h('div', { class: 'stack' }, h('h3', {}, 'Recent projects'), h('div', {}, recents.map(r => h('div', { class: 'recent' }, h('button', { class: 'open', onclick: () => open(r) }, h('b', {}, r.name), h('span', { class: 'small' }, `${r.kind === 'folder' ? 'Folder: ' + r.label : 'Stored in this browser'}, ${plural(r.docs || 0, 'document')}, opened ${new Date(r.at).toLocaleDateString()}`)),
       h('button', { class: 'btn quiet', onclick: guard(async () => {
         if (r.kind === 'folder') { await store.forget(r.id); return home(); }
@@ -111,7 +113,7 @@ function openDoc(id, active = null) {
   const host = h('div', { class: 'host' }), regionBtn = d.kind === 'pdf' && h('button', { class: 'btn', title: 'Draw a box around a figure or table', onclick: () => { viewer.regionMode = !viewer.regionMode; mode(); } }, 'Select region');
   const mode = () => { host.classList.toggle('regions', viewer.regionMode); regionBtn && regionBtn.classList.toggle('on', viewer.regionMode); };
   const media = d.kind === 'audio' || d.kind === 'video';
-  fill(center, h('div', { class: 'docbar' }, h('h2', { title: d.name }, d.name), d.kind === 'pdf' && [h('button', { class: 'btn quiet', 'aria-label': 'Zoom out', onclick: () => viewer.setZoom(viewer.zoom / 1.2) }, '−'), h('button', { class: 'btn quiet', 'aria-label': 'Zoom in', onclick: () => viewer.setZoom(viewer.zoom * 1.2) }, '+'), regionBtn],
+  fill(center, h('div', { class: 'docbar' }, h('h2', { title: d.name }, d.name), d.kind === 'pdf' && [h('button', { class: 'btn quiet', 'aria-label': 'Zoom out', onclick: () => viewer.setZoom(viewer.zoom / 1.2) }, '−'), h('button', { class: 'btn quiet', 'aria-label': 'Zoom in', onclick: () => viewer.setZoom(viewer.zoom * 1.2) }, '+'), h('button', { class: 'btn quiet', title: 'Show the full page width', onclick: () => viewer.setZoom(1) }, 'Fit'), regionBtn],
     media && h('button', { class: 'btn', onclick: guard(() => addTranscript(d)) }, d.text ? 'Replace transcript' : 'Add transcript'),
     store.project.aiEnabled && d.text && h('button', { class: 'btn', onclick: e => suggest(e.currentTarget, d) }, 'Suggest tags with AI'),
     h('button', { class: 'btn quiet' + (ui.info ? ' on' : ''), onclick: e => { ui.info = !ui.info; e.currentTarget.classList.toggle('on', ui.info); drawInfo(); } }, 'Details')), host);
@@ -243,5 +245,5 @@ export async function settings() {
   store.setMe(me.value); ai.setKey(key.value.trim(), keep.input.checked); localStorage.tagbookModel = model.value; store.edit(() => { p.name = name.value.trim(); p.aiEnabled = on.input.checked; }, { undo: false }); store.remember(); shell();
 }
 
-initTips(); home().catch(e => { console.error(e); fill(root, h('p', { class: 'boot' }, 'Tagbook could not use this browser’s storage. Leave private browsing, or allow site data, then reload.')); });
+initTips(); startOffline(() => !!root.querySelector('.home')); home().catch(e => { console.error(e); fill(root, h('p', { class: 'boot' }, 'Tagbook could not use this browser’s storage. Leave private browsing, or allow site data, then reload.')); });
 if (location.hostname === 'localhost') window.tagbook = { store, ui, go, get viewer() { return viewer; } }; // for testing
