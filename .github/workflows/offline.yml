@@ -1,0 +1,31 @@
+# After a change to main, refreshes the file list in sw.js so visitors get the new version.
+name: Update offline copy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: offline-copy
+  cancel-in-progress: true
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 tools/offline.py
+      - name: Save sw.js and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- sw.js; then echo "Nothing to update."; exit 0; fi
+          git config user.name "Mich"
+          git config user.email "litlplastkastl@users.noreply.github.com"
+          git commit -m "Update offline copy" -- sw.js
+          git push origin HEAD:main
+          # A push made by an Action does not republish GitHub Pages by itself, so ask for it.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

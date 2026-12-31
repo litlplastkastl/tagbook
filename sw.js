@@ -1,8 +1,8 @@
-// Made by tools/offline.py. Do not edit app/sw.js by hand.
+// The CACHE and FILES lines are kept up to date by tools/offline.py. Do not edit those by hand.
 // Keeps a complete copy of the program in the browser. Projects are never touched here.
 const CACHE = 'tagbook-1638ec475958', FILES = {
- "css/app.css": "sha256-3Rh+EIC2GfKUag2behnpmVikjKeA2Uo55Qc156183AA=",
  "./": "sha256-TrWUzuhOK3Ja4/yG3jDDxPjtB1QLLVy1a7d6CLUvkBE=",
+ "css/app.css": "sha256-3Rh+EIC2GfKUag2behnpmVikjKeA2Uo55Qc156183AA=",
  "js/ai.js": "sha256-KDxx5kbvU3UozOT2ivKLuMBVJxsGNvH2Ng3iTs7AAR8=",
  "js/app.js": "sha256-68Oag28Hr730BV0Cg5n2+KN7gIiQZksqwEZzH17k4i0=",
  "js/charts.js": "sha256-EzEQnWah3mosLPt8T45+H0WmI/VTxe1A+TE3I+bLRJs=",
