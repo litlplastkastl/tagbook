@@ -1,6 +1,7 @@
 // Shows a document and draws highlights, with tags in the margin beside them.
 import { h, fill, fmtTime, debounce, clean } from './util.js';
 import { pdfjs, pageString } from './importers.js';
+import { L } from './i18n.js';
 
 // Make el's children match list, touching only what differs.
 const sync = (el, list) => { const want = new Set(list); for (const c of [...el.childNodes]) if (!want.has(c)) c.remove(); let at = el.firstChild; for (const n of list) if (n === at) at = at.nextSibling; else el.insertBefore(n, at); };
@@ -19,7 +20,7 @@ export class Viewer {
     this.sheet = h('div', { class: 'sheet ' + doc.kind }); this.wrap = h('div', { class: 'wrap ' + doc.kind }, this.sheet, this.hl, this.margin);
     this.host.append(this.wrap); this.host.scrollTop = 0;
     if (doc.kind !== 'text') {
-      let blob; try { blob = await getBlob(); } catch { if (this.job === job) this.sheet.append(h('p', { class: 'empty' }, `The original file (${doc.fileName}) is missing from the project folder. If the folder is synced, wait for it to finish downloading, then open the document again.`)); if (doc.text) this.text(); return; }
+      let blob; try { blob = await getBlob(); } catch { if (this.job === job) this.sheet.append(h('p', { class: 'empty' }, L`The original file (${doc.fileName}) is missing from the project folder. If the folder is synced, wait for it to finish downloading, then open the document again.`)); if (doc.text) this.text(); return; }
       if (this.job !== job) return;
       if (doc.kind === 'pdf') { await this.openPdf(blob, job); return; }
       this.url = URL.createObjectURL(blob);
@@ -39,7 +40,7 @@ export class Viewer {
       const p = h('p', { class: line.trim() ? '' : 'gap' }, line); p.dataset.s = s;
       if (line) this.segs.push({ el: p, s, e: s + line.length });
       const c = cues.get(s);
-      if (c) box.append(h('div', { class: 'cue' }, h('button', { class: 'stamp', title: 'Play from here', onclick: () => this.seek(c.t) }, fmtTime(c.t)), p)); else box.append(p);
+      if (c) box.append(h('div', { class: 'cue' }, h('button', { class: 'stamp', title: L`Play from here`, onclick: () => this.seek(c.t) }, fmtTime(c.t)), p)); else box.append(p);
       s += line.length + 1;
     }
     this.sheet.append(box);
@@ -48,7 +49,7 @@ export class Viewer {
   /* ---- PDF ---- */
   async openPdf(blob, job) {
     const lib = await pdfjs(); let pdf;
-    try { pdf = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise; } catch { this.sheet.append(h('p', { class: 'empty' }, 'This PDF could not be opened.')); return; }
+    try { pdf = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise; } catch { this.sheet.append(h('p', { class: 'empty' }, L`This PDF could not be opened.`)); return; }
     if (this.job !== job) return pdf.destroy();
     this.pdf = pdf; this.sizes = [];
     for (let i = 1; i <= pdf.numPages; i++) { const v = (await pdf.getPage(i)).getViewport({ scale: 1 }); if (this.job !== job) return; this.sizes.push([v.width, v.height]); }
@@ -92,18 +93,18 @@ export class Viewer {
   openMedia() {
     const d = this.doc; this.media = h(d.kind, { src: this.url, controls: true, preload: 'metadata' });
     this.range = h('span', { class: 'range' });
-    const say = () => { this.range.textContent = this.mark == null ? '' : `Starts at ${fmtTime(this.mark)}`; this.endBtn.disabled = this.mark == null; };
-    this.endBtn = h('button', { class: 'btn primary', onclick: () => this.markEnd() }, 'End and tag', h('kbd', {}, 'O'));
+    const say = () => { this.range.textContent = this.mark == null ? '' : L`Starts at ${fmtTime(this.mark)}`; this.endBtn.disabled = this.mark == null; };
+    this.endBtn = h('button', { class: 'btn primary', onclick: () => this.markEnd() }, L`End and tag`, h('kbd', {}, 'O'));
     this.markStart = () => { this.mark = this.media.currentTime; say(); };
     this.markEnd = () => {
       if (this.mark == null) return; let a = this.mark, b = this.media.currentTime; if (b < a) [a, b] = [b, a]; if (b - a < .2) b = Math.min(d.duration, a + 1);
       this.media.pause(); this.mark = null; say();
       const r = this.track.getBoundingClientRect(); this.cb.select({ type: 'time', start: +a.toFixed(2), end: +b.toFixed(2), text: this.cueText(a, b) }, { left: r.left + r.width * a / d.duration, right: r.left + r.width * b / d.duration, top: r.top, bottom: r.bottom });
     };
-    this.track = h('div', { class: 'track', title: 'Click to jump', onclick: e => { const id = e.target.dataset?.q; if (id) return this.cb.pick(id, e.target.getBoundingClientRect()); const r = this.track.getBoundingClientRect(); this.seek((e.clientX - r.left) / r.width * d.duration, false); } });
+    this.track = h('div', { class: 'track', title: L`Click to jump`, onclick: e => { const id = e.target.dataset?.q; if (id) return this.cb.pick(id, e.target.getBoundingClientRect()); const r = this.track.getBoundingClientRect(); this.seek((e.clientX - r.left) / r.width * d.duration, false); } });
     this.sheet.append(h('div', { class: 'player' }, this.media, this.track,
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: this.markStart }, 'Mark start', h('kbd', {}, 'I')), this.endBtn, this.range), this.clips = h('div', { class: 'clips' })));
-    if (!d.text) this.sheet.append(h('p', { class: 'empty small' }, 'No transcript yet. Use “Add transcript” above to attach one (.vtt, .srt, .docx or .txt), then you can highlight its words too.'));
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: this.markStart }, L`Mark start`, h('kbd', {}, 'I')), this.endBtn, this.range), this.clips = h('div', { class: 'clips' })));
+    if (!d.text) this.sheet.append(h('p', { class: 'empty small' }, L`No transcript yet. Use “Add transcript” above to attach one (.vtt, .srt, .docx or .txt), then you can highlight its words too.`));
     say();
   }
   cueText(a, b) { const d = this.doc; if (!d.cues) return ''; return clean(d.cues.filter(c => c.t < b && c.end > a).map(c => d.text.slice(c.s, (d.text.indexOf('\n', c.s) + 1 || d.text.length + 1) - 1)).join(' ')); }
@@ -184,8 +185,8 @@ export class Viewer {
       let k = lanes.findIndex(b => b <= l.top); if (k < 0) k = lanes.length; lanes[k] = l.bottom; k = Math.min(k, 5);
       l.bracket ||= h('div', { class: 'bracket', style: { top: l.top + 'px', height: Math.max(8, l.bottom - l.top) + 'px', '--c': l.look.color } });
       if (l.lane !== k) { l.lane = k; l.bracket.style.left = k * 6 + 'px'; }
-      l.card ||= h('button', { class: 'mcard' + (l.on ? ' active' : ''), onclick: e => this.cb.pick(l.q.id, e.currentTarget.getBoundingClientRect()) }, l.look.star && h('span', { class: 'star', title: 'Key quote' }, '★'),
-        l.look.tags.length ? l.look.tags.map(t => h('span', { class: 'chip', style: { '--c': t.color } }, t.name)) : h('span', { class: 'chip none' }, 'No tag'), l.look.note && h('span', { class: 'mnote' }, l.look.note));
+      l.card ||= h('button', { class: 'mcard' + (l.on ? ' active' : ''), onclick: e => this.cb.pick(l.q.id, e.currentTarget.getBoundingClientRect()) }, l.look.star && h('span', { class: 'star', title: L`Key quote` }, '★'),
+        l.look.tags.length ? l.look.tags.map(t => h('span', { class: 'chip', style: { '--c': t.color } }, t.name)) : h('span', { class: 'chip none' }, L`No tag`), l.look.note && h('span', { class: 'mnote' }, l.look.note));
       notes.push(l.bracket, l.card);
     }
     sync(this.margin, notes); const indent = Math.min(lanes.length, 6) * 6 + 6; let y = 0;
@@ -194,8 +195,8 @@ export class Viewer {
     for (const l of lines) l.tall ||= l.card.offsetHeight;
     for (const l of lines) { y = Math.max(y, l.top); if (l.y !== y) { l.y = y; l.card.style.top = y + 'px'; } y += l.tall + 3; }
     this.margin.style.minHeight = y + 'px';
-    if (this.track) fill(this.track, this.quotes.filter(q => q.type === 'time').map((q, i) => { const look = this.cb.look(q), el = h('div', { class: 'seg' + (q.id === this.active ? ' active' : ''), title: `${fmtTime(q.start)}–${fmtTime(q.end)}  ${look.tags.map(t => t.name).join(', ') || 'No tag'}`, style: { left: q.start / this.doc.duration * 100 + '%', width: Math.max(.4, (q.end - q.start) / this.doc.duration * 100) + '%', top: 3 + (i % 3) * 11 + 'px', '--c': look.color } }); el.dataset.q = q.id; return el; }));
-    if (this.media) fill(this.clips, this.quotes.filter(q => q.type === 'time').sort((a, b) => a.start - b.start).map(q => { const look = this.cb.look(q); return h('div', { class: 'clip' }, h('button', { class: 'stamp', title: 'Play this clip', onclick: () => this.seek(q.start) }, `${fmtTime(q.start)}–${fmtTime(q.end)}`), h('button', { class: 'mcard flat' + (q.id === this.active ? ' active' : ''), onclick: e => this.cb.pick(q.id, e.currentTarget.getBoundingClientRect()) }, look.tags.length ? look.tags.map(t => h('span', { class: 'chip', style: { '--c': t.color } }, t.name)) : h('span', { class: 'chip none' }, 'No tag'), look.note && h('span', { class: 'mnote' }, look.note))); }));
+    if (this.track) fill(this.track, this.quotes.filter(q => q.type === 'time').map((q, i) => { const look = this.cb.look(q), el = h('div', { class: 'seg' + (q.id === this.active ? ' active' : ''), title: `${fmtTime(q.start)}–${fmtTime(q.end)}  ${look.tags.map(t => t.name).join(', ') || L`No tag`}`, style: { left: q.start / this.doc.duration * 100 + '%', width: Math.max(.4, (q.end - q.start) / this.doc.duration * 100) + '%', top: 3 + (i % 3) * 11 + 'px', '--c': look.color } }); el.dataset.q = q.id; return el; }));
+    if (this.media) fill(this.clips, this.quotes.filter(q => q.type === 'time').sort((a, b) => a.start - b.start).map(q => { const look = this.cb.look(q); return h('div', { class: 'clip' }, h('button', { class: 'stamp', title: L`Play this clip`, onclick: () => this.seek(q.start) }, `${fmtTime(q.start)}–${fmtTime(q.end)}`), h('button', { class: 'mcard flat' + (q.id === this.active ? ' active' : ''), onclick: e => this.cb.pick(q.id, e.currentTarget.getBoundingClientRect()) }, look.tags.length ? look.tags.map(t => h('span', { class: 'chip', style: { '--c': t.color } }, t.name)) : h('span', { class: 'chip none' }, L`No tag`), look.note && h('span', { class: 'mnote' }, look.note))); }));
   }
   reveal(q) {
     if (q.type === 'time') { this.seek(q.start, false); this.host.scrollTo({ top: 0 }); return null; }

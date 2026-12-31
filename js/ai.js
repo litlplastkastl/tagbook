@@ -1,6 +1,7 @@
 // Optional help from Claude. Nothing here runs unless AI is switched on for the open project and the person has added their own key.
 import { clean, locate, loadModule } from './util.js';
 import { quoteText } from './excel.js';
+import { L } from './i18n.js';
 
 export const MODELS = [
   { id: 'claude-opus-5-6', name: 'Claude Opus 5.6 (most careful)', in: 4, out: 20 },
@@ -12,10 +13,10 @@ export const ai = {
   setKey(k, keep) { delete localStorage.tagbookKey; delete sessionStorage.tagbookKey; if (k) (keep ? localStorage : sessionStorage).tagbookKey = k; },
   model: () => MODELS.find(m => m.id === localStorage.tagbookModel) || MODELS[0],
 };
-export const roughCost = chars => { const m = ai.model(), v = chars / 3.5 / 1e6 * m.in + 2500 / 1e6 * m.out; return v < .01 ? 'less than $0.01' : `about $${v.toFixed(2)}`; };
+export const roughCost = chars => { const m = ai.model(), v = chars / 3.5 / 1e6 * m.in + 2500 / 1e6 * m.out; return v < .01 ? L`less than $0.01` : L`about $${v.toFixed(2)}`; };
 
 async function ask({ system, content, schema, signal }) {
-  if (!ai.key()) throw new Error('Add your Claude API key in Settings first.');
+  if (!ai.key()) throw new Error(L`Add your Claude API key in Settings first.`);
   const { default: Anthropic } = await loadModule('../vendor/anthropic.mjs'), m = ai.model();
   const client = new Anthropic({ apiKey: ai.key(), dangerouslyAllowBrowser: true }); // the key is the person's own and stays in their browser
   const req = { model: m.id, max_tokens: 32000, system, messages: [{ role: 'user', content }], output_config: { effort: 'medium', ...(schema && { format: { type: 'json_schema', schema } }) } };
@@ -26,15 +27,15 @@ async function ask({ system, content, schema, signal }) {
       : await client.beta.messages.stream({ ...req, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, { signal }).finalMessage();
   } catch (e) {
     if (e instanceof Anthropic.APIUserAbortError) throw new DOMException('Stopped', 'AbortError');
-    if (e instanceof Anthropic.AuthenticationError) throw new Error('Claude did not accept the API key. Check it in Settings.');
-    if (e instanceof Anthropic.RateLimitError) throw new Error('Too many requests just now. Wait a minute and try again.');
-    if (e instanceof Anthropic.APIConnectionError) throw new Error('Could not reach Claude. Check your internet connection.');
-    if (e instanceof Anthropic.APIError) throw new Error(/credit balance/i.test(e.message) ? 'Your Claude API account has no credit left.' : /too long|too many tokens/i.test(e.message) ? 'This is too much text for one request. Try fewer documents or tags.' : `Claude returned an error: ${e.error?.error?.message || e.message}`);
+    if (e instanceof Anthropic.AuthenticationError) throw new Error(L`Claude did not accept the API key. Check it in Settings.`);
+    if (e instanceof Anthropic.RateLimitError) throw new Error(L`Too many requests just now. Wait a minute and try again.`);
+    if (e instanceof Anthropic.APIConnectionError) throw new Error(L`Could not reach Claude. Check your internet connection.`);
+    if (e instanceof Anthropic.APIError) throw new Error(/credit balance/i.test(e.message) ? L`Your Claude API account has no credit left.` : /too long|too many tokens/i.test(e.message) ? L`This is too much text for one request. Try fewer documents or tags.` : L`Claude returned an error: ${e.error?.error?.message || e.message}`);
     throw e;
   }
-  if (r.stop_reason === 'refusal') throw new Error('Claude declined this request.');
-  if (r.stop_reason === 'max_tokens') throw new Error('The answer was cut off because it was too long. Try a shorter document.');
-  if (r.stop_reason !== 'end_turn') throw new Error('Claude did not return a usable answer. Try again.');
+  if (r.stop_reason === 'refusal') throw new Error(L`Claude declined this request.`);
+  if (r.stop_reason === 'max_tokens') throw new Error(L`The answer was cut off because it was too long. Try a shorter document.`);
+  if (r.stop_reason !== 'end_turn') throw new Error(L`Claude did not return a usable answer. Try again.`);
   const u = r.usage, cost = ((u.input_tokens + (u.cache_creation_input_tokens || 0)) * m.in + u.output_tokens * m.out) / 1e6;
   return { text: r.content.filter(b => b.type === 'text').map(b => b.text).join(''), cost };
 }

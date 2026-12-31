@@ -1,6 +1,7 @@
 // The open project, where it is saved, autosave, undo, sharing and merging.
 import { uid, hash, safeName, debounce, loadScript } from './util.js';
 import { tagPath } from './stats.js';
+import { L } from './i18n.js';
 
 const FILE = 'tagbook-project.json', BACKUP = 'tagbook-project.backup.json', DOCS = 'documents';
 export const COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647', '#5b7083', '#9a6b3f', '#0097b2', '#b0bf1a'];
@@ -16,7 +17,7 @@ async function idb(store, mode, fn) {
   const d = await db();
   return new Promise((ok, no) => {
     const t = d.transaction(store, mode), r = fn(t.objectStore(store));
-    t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error || new Error('Browser storage failed.'));
+    t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error || new Error(L`Browser storage failed.`));
   });
 }
 
@@ -41,7 +42,7 @@ class FolderPlace {
   async delFile(name) { try { await (await this.handle.getDirectoryHandle(DOCS)).removeEntry(name); } catch { /* already gone */ } }
 }
 class BrowserPlace {
-  kind = 'browser'; label = 'This browser';
+  kind = 'browser'; get label() { return L`This browser`; }
   constructor(id) { this.id = id; }
   read() { return idb('projects', 'readonly', s => s.get(this.id)).then(x => x ?? null); }
   write(text, name = FILE) { return idb('projects', 'readwrite', s => s.put(text, name === FILE ? this.id : this.id + ':backup')); }
@@ -80,31 +81,31 @@ export const store = {
   blank: name => ({ format: 'tagbook', version: 1, id: uid('p'), name, docs: [], tags: [], quotes: [], summary: '', refs: [], notes: '', ignoreWords: '', aiEnabled: false }),
   async create(name, handle) {
     const p = this.blank(name), place = handle ? new FolderPlace(handle) : new BrowserPlace(p.id);
-    if (handle && await place.read() != null) throw new Error('That folder already holds a Tagbook project. Open it instead, or choose an empty folder.');
+    if (handle && await place.read() != null) throw new Error(L`That folder already holds a Tagbook project. Open it instead, or choose an empty folder.`);
     this.adopt(p, place); await this.save(true); await this.remember();
   },
   async openFolder(handle) {
     if (await handle.queryPermission({ mode: 'readwrite' }) !== 'granted' && await handle.requestPermission({ mode: 'readwrite' }) !== 'granted')
-      throw new Error('The browser needs your permission to read and save in that folder.');
+      throw new Error(L`The browser needs your permission to read and save in that folder.`);
     await this.load(new FolderPlace(handle));
   },
   openBrowser(id) { return this.load(new BrowserPlace(id)); },
   async load(place) {
     const text = await place.read();
-    if (text == null) throw new Error(place.kind === 'folder' ? 'No Tagbook project was found in that folder. Choose the folder that contains tagbook-project.json.' : 'That project is no longer stored in this browser.');
+    if (text == null) throw new Error(place.kind === 'folder' ? L`No Tagbook project was found in that folder. Choose the folder that contains tagbook-project.json.` : L`That project is no longer stored in this browser.`);
     const p = this.parse(text);
     this.adopt(p, place);
     await place.write(text, BACKUP).catch(() => {});
     await this.remember();
   },
   parse(text) {
-    let p; try { p = JSON.parse(text); } catch { throw new Error('The project file is damaged or only partly synced. Wait for syncing to finish, or restore tagbook-project.backup.json.'); }
-    if (p.format !== 'tagbook') throw new Error('That is not a Tagbook project.');
-    if (p.version > 1) throw new Error('This project was saved by a newer version of Tagbook. Reload the page to update.');
+    let p; try { p = JSON.parse(text); } catch { throw new Error(L`The project file is damaged or only partly synced. Wait for syncing to finish, or restore tagbook-project.backup.json.`); }
+    if (p.format !== 'tagbook') throw new Error(L`That is not a Tagbook project.`);
+    if (p.version > 1) throw new Error(L`This project was saved by a newer version of Tagbook. Reload the page to update.`);
     return p;
   },
   adopt(p, place) { this.project = p; this.place = place; this.token = p.saveToken || null; this.undoStack = []; this.redoStack = []; this.setStatus('saved'); },
-  async close() { await this.flush(); if (this.status !== 'saved') throw new Error('The last changes could not be saved, so the project was left open.'); this.project = this.place = null; },
+  async close() { await this.flush(); if (this.status !== 'saved') throw new Error(L`The last changes could not be saved, so the project was left open.`); this.project = this.place = null; },
 
   /* saving */
   setStatus(s) { this.status = s; this.emit('status'); },
@@ -123,7 +124,7 @@ export const store = {
       if (!force) { // another computer or tab may have saved since we last did
         const disk = await place.read();
         if (disk) {
-          let t; try { t = JSON.parse(disk).saveToken || null; } catch { throw new Error('The saved file is still syncing.'); }
+          let t; try { t = JSON.parse(disk).saveToken || null; } catch { throw new Error(L`The saved file is still syncing.`); }
           if (t !== this.token) { this.setStatus('conflict'); this.emit('conflict'); return; }
         }
       }
@@ -203,15 +204,15 @@ export const store = {
   },
   async readZip(file) {
     await loadScript('vendor/jszip.min.js');
-    let z; try { z = await JSZip.loadAsync(file); } catch { throw new Error('That is not a Tagbook copy. Choose the .zip file made with “Save a copy”.'); }
-    if (!z.file(FILE)) throw new Error('That .zip file does not contain a Tagbook project.');
+    let z; try { z = await JSZip.loadAsync(file); } catch { throw new Error(L`That is not a Tagbook copy. Choose the .zip file made with “Save a copy”.`); }
+    if (!z.file(FILE)) throw new Error(L`That .zip file does not contain a Tagbook project.`);
     return { project: this.parse(await z.file(FILE).async('string')), file: async n => { const f = z.file(`${DOCS}/${n}`); return f ? f.async('blob') : null; } };
   },
   async importZip(file, handle) {
     const { project, file: get } = await this.readZip(file);
     project.id = uid('p');
     const place = handle ? new FolderPlace(handle) : new BrowserPlace(project.id);
-    if (handle && await place.read() != null) throw new Error('That folder already holds a Tagbook project. Choose an empty folder.');
+    if (handle && await place.read() != null) throw new Error(L`That folder already holds a Tagbook project. Choose an empty folder.`);
     for (const d of project.docs) if (d.file) { const b = await get(d.file); if (b) await place.putFile(d.file, b); }
     this.adopt(project, place); await this.save(true); await this.remember();
   },
@@ -221,7 +222,7 @@ export const store = {
     const { project: inc, file: get } = await this.readZip(file), p = this.project;
     let from = inc.quotes.filter(q => q.coder !== this.me), rename = null;
     if (!from.length) {
-      if (!inc.quotes.length) throw new Error('That copy has no highlights in it.');
+      if (!inc.quotes.length) throw new Error(L`That copy has no highlights in it.`);
       rename = await askName(this.me); if (!rename) return null;
       from = inc.quotes;
     }

@@ -1,4 +1,5 @@
 import { h } from './util.js';
+import { L, locale } from './i18n.js';
 const NS = 'http://www.w3.org/2000/svg', INK = '#191919', MUTED = '#666666', BLUE = '#257de0', FONT = 'system-ui, "Segoe UI", sans-serif';
 const s = (n, a, ...k) => { const e = document.createElementNS(NS, n); for (const [x, y] of Object.entries(a)) e.setAttribute(x, y); e.append(...k); return e; };
 const cx = document.createElement('canvas').getContext('2d');
@@ -6,7 +7,7 @@ const width = t => { cx.font = `12px ${FONT}`; return cx.measureText(t).width; }
 const cut = (t, w) => { if (width(t) <= w) return t; while (t && width(t + '…') > w) t = t.slice(0, -1); return t + '…'; };
 
 // Horizontal bars, one hue, value at the tip. rows: [{ label, value, tip }]
-export function bars(rows, { w = 680, fmt = v => v.toLocaleString(), name = 'Bar chart' } = {}) {
+export function bars(rows, { w = 680, fmt = v => v.toLocaleString(locale()), name = L`Bar chart` } = {}) {
   const labelW = Math.min(230, Math.max(40, ...rows.map(r => width(r.label))) + 4), row = 26, x0 = labelW + 10, max = Math.max(...rows.map(r => r.value), 1e-9), room = w - x0 - 56;
   const svg = s('svg', { viewBox: `0 0 ${w} ${rows.length * row + 4}`, width: w, height: rows.length * row + 4, role: 'img', 'aria-label': name, 'font-family': FONT, 'font-size': 12, class: 'bars' });
   rows.forEach((r, i) => {

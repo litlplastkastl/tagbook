@@ -1,5 +1,6 @@
 // Turns files into documents: { name, kind, text, ... }. The original file is kept beside the project.
 import { loadScript, loadModule, clean } from './util.js';
+import { L } from './i18n.js';
 let pdf;
 export async function pdfjs() {
   if (!pdf) { pdf = await loadModule('../vendor/pdf.min.mjs'); pdf.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.mjs', import.meta.url).href; }
@@ -88,7 +89,7 @@ export function pageString(content) {
 function mediaLength(file, kind) {
   return new Promise((ok, no) => {
     const m = document.createElement(kind), url = URL.createObjectURL(file), done = v => { URL.revokeObjectURL(url); m.removeAttribute('src'); v instanceof Error ? no(v) : ok(v); };
-    m.preload = 'metadata'; m.onerror = () => done(new Error('This browser cannot play that recording. Convert it to MP3 or MP4 first.'));
+    m.preload = 'metadata'; m.onerror = () => done(new Error(L`This browser cannot play that recording. Convert it to MP3 or MP4 first.`));
     m.onloadedmetadata = () => {
       if (isFinite(m.duration)) return done(m.duration);
       m.ondurationchange = () => isFinite(m.duration) && done(m.duration); m.currentTime = 1e8; // browser-made recordings carry no length
@@ -99,23 +100,23 @@ function mediaLength(file, kind) {
 
 export async function importFile(file) {
   const e = ext(file.name), base = { name: file.name.replace(/\.[^.]+$/, ''), fileName: file.name };
-  const asText = async (t, extra) => { const text = tidy(t); if (!text) throw new Error('No text was found in it.'); return { doc: { ...base, kind: 'text', text, ...extra }, blob: file }; };
+  const asText = async (t, extra) => { const text = tidy(t); if (!text) throw new Error(L`No text was found in it.`); return { doc: { ...base, kind: 'text', text, ...extra }, blob: file }; };
   if (e === 'pdf') {
-    const r = await pdfText(new Uint8Array(await file.arrayBuffer())).catch(x => { if (x?.load) throw x; throw new Error(x?.name === 'PasswordException' ? 'It is password protected. Save a copy without the password first.' : 'The PDF could not be read.'); });
+    const r = await pdfText(new Uint8Array(await file.arrayBuffer())).catch(x => { if (x?.load) throw x; throw new Error(x?.name === 'PasswordException' ? L`It is password protected. Save a copy without the password first.` : L`The PDF could not be read.`); });
     const scanned = !r.text.trim();
-    return { doc: { ...base, kind: 'pdf', text: scanned ? '' : r.text, pages: r.pages, scanned }, blob: file, note: scanned ? `${file.name} is a scan with no readable text. You can still tag regions of its pages.` : '' };
+    return { doc: { ...base, kind: 'pdf', text: scanned ? '' : r.text, pages: r.pages, scanned }, blob: file, note: scanned ? L`${file.name} is a scan with no readable text. You can still tag regions of its pages.` : '' };
   }
   if (e === 'docx') { await loadScript('vendor/mammoth.min.js'); return asText((await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value); }
   if (e === 'pptx') return asText(await zipXml(file, n => n.filter(x => /^ppt\/slides\/slide\d+\.xml$/.test(x)).sort((a, b) => a.match(/\d+/)[0] - b.match(/\d+/)[0]), ['a:p']));
   if (e === 'odt') return asText(await zipXml(file, n => n.filter(x => x === 'content.xml'), ['text:p', 'text:h']));
   if (e === 'rtf') return asText(rtfText(new TextDecoder('windows-1252').decode(await file.arrayBuffer())));
   if (e === 'html' || e === 'htm') return asText(htmlText(await decode(file)));
-  if (e === 'vtt' || e === 'srt') { const c = parseCues(await decode(file)); if (!c.text) throw new Error('No captions were found in it.'); return { doc: { ...base, kind: 'text', ...c }, blob: file }; }
+  if (e === 'vtt' || e === 'srt') { const c = parseCues(await decode(file)); if (!c.text) throw new Error(L`No captions were found in it.`); return { doc: { ...base, kind: 'text', ...c }, blob: file }; }
   if (IMAGE.includes(e)) return { doc: { ...base, kind: 'image' }, blob: file };
   if (AUDIO.includes(e) || VIDEO.includes(e)) { const kind = AUDIO.includes(e) ? 'audio' : 'video'; return { doc: { ...base, kind, duration: await mediaLength(file, kind) }, blob: file }; }
-  if (e === 'doc' || e === 'ppt' || e === 'xls') throw new Error(`Old .${e} files cannot be read. Open it in Office and save it as .${e}x.`);
+  if (e === 'doc' || e === 'ppt' || e === 'xls') throw new Error(L`Old .${e} files cannot be read. Open it in Office and save it as .${e}x.`);
   if (['txt', 'md', 'text', 'log', ''].includes(e) || file.type.startsWith('text/')) return asText(await decode(file));
-  throw new Error(`.${e} files are not supported.`);
+  throw new Error(L`.${e} files are not supported.`);
 }
 
 export async function transcriptFrom(file) {
@@ -128,7 +129,7 @@ export async function readSheet(file) {
   const table = (name, grid) => {
     grid = grid.filter(r => r.some(c => c !== '')); if (!grid.length) return null;
     const w = Math.max(...grid.map(r => r.length)), seen = {};
-    const headers = Array.from({ length: w }, (_, i) => { let n = clean(grid[0][i]) || `Column ${i + 1}`; seen[n] = (seen[n] || 0) + 1; return seen[n] > 1 ? `${n} (${seen[n]})` : n; });
+    const headers = Array.from({ length: w }, (_, i) => { let n = clean(grid[0][i]) || L`Column ${i + 1}`; seen[n] = (seen[n] || 0) + 1; return seen[n] > 1 ? `${n} (${seen[n]})` : n; });
     return { name, headers, rows: grid.slice(1).map(r => headers.map((_, i) => r[i] ?? '')) };
   };
   if (ext(file.name) !== 'xlsx') {
@@ -137,7 +138,7 @@ export async function readSheet(file) {
     return [table(file.name, r.data.map(x => x.map(c => c.trim())))].filter(Boolean);
   }
   await loadScript('vendor/exceljs.min.js');
-  const wb = new ExcelJS.Workbook(); try { await wb.xlsx.load(await file.arrayBuffer()); } catch { throw new Error('The spreadsheet could not be read.'); }
+  const wb = new ExcelJS.Workbook(); try { await wb.xlsx.load(await file.arrayBuffer()); } catch { throw new Error(L`The spreadsheet could not be read.`); }
   const str = v => v == null ? '' : v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === 'object' ? (v.richText ? v.richText.map(x => x.text).join('') : v.result !== undefined ? str(v.result) : v.text !== undefined ? str(v.text) : v.error ? '' : '') : String(v).trim();
   return wb.worksheets.map(ws => {
     const grid = []; ws.eachRow({ includeEmpty: false }, row => { const r = []; for (let i = 1; i <= ws.columnCount; i++) r.push(str(row.getCell(i).value)); grid.push(r); });

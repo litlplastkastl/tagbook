@@ -1,4 +1,5 @@
 // Small helpers shared by every module.
+import { L, noun, locale } from './i18n.js';
 export const uid = (p = '') => p + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
 
 export function h(tag, props, ...kids) {
@@ -23,7 +24,7 @@ export function add(el, kids) {
 export const fill = (el, ...kids) => { el.replaceChildren(); return add(el, kids); };
 
 export const clean = s => (s || '').replace(/\s+/g, ' ').trim();
-export const plural = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+export const plural = (n, one, many = one + 's') => `${n.toLocaleString(locale())} ${noun(n, one, many)}`;
 export const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 export const cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 
@@ -57,13 +58,13 @@ export function download(blob, name) {
 export async function loadModule(url) {
   for (let i = 0; ; i++) {
     try { return await import(i ? `${url}?retry=${Date.now()}` : url); }
-    catch (e) { if (i >= 2) { console.error(e); throw Object.assign(new Error('Could not load part of the program. Check your connection and try again.'), { load: true }); } await new Promise(r => setTimeout(r, 400)); }
+    catch (e) { if (i >= 2) { console.error(e); throw Object.assign(new Error(L`Could not load part of the program. Check your connection and try again.`), { load: true }); } await new Promise(r => setTimeout(r, 400)); }
   }
 }
 const scripts = {};
 export const loadScript = src => scripts[src] ||= new Promise((ok, no) => {
   const s = h('script', { src }); s.onload = ok;
-  s.onerror = () => { delete scripts[src]; no(new Error('Could not load part of the program. Check your connection and try again.')); };
+  s.onerror = () => { delete scripts[src]; no(new Error(L`Could not load part of the program. Check your connection and try again.`)); };
   document.head.append(s);
 });
 
