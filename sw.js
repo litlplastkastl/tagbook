@@ -1,14 +1,14 @@
 // Made by tools/offline.py. Do not edit app/sw.js by hand.
 // Keeps a complete copy of the program in the browser. Projects are never touched here.
-const CACHE = 'tagbook-3259bf984128', FILES = {
- "css/app.css": "sha256-+W0PVX8YnQ50GtESSyOzz8pYKErVMq2baPHun+r6vgk=",
+const CACHE = 'tagbook-c80b244ccc01', FILES = {
+ "css/app.css": "sha256-gFB4he4oaubC/Uah4GP/goZUrpgOOsvJQHR8sXUJlD8=",
  "./": "sha256-kzF9yJA1NJ7u+ffKdONDARBvMib2590dJrcXwQeFLc8=",
  "js/ai.js": "sha256-ceib7HqJWlYuJoAcuoT3XkcW0MmtLbvFY956RULdndA=",
- "js/app.js": "sha256-Wg6nPHiVTxcXhHP/ucE5VST1KXOLpBv0MOpxjSKEaKs=",
+ "js/app.js": "sha256-2pRQXTwn226lwDaD/4e62DN3TtvTMT8bwy5XHEXr8F0=",
  "js/charts.js": "sha256-gfA5pXydFLeDe2u8GheEzW6E6Efrtr/43NrIYYLtHGY=",
  "js/excel.js": "sha256-M4/64rqf59SiVzC/Yp97VjVg0RPQ16De1BLi8rvrwZU=",
  "js/importers.js": "sha256-8a015NtG/VZEbMKSSjxpl3uN/debV4J8ZHLALacVArM=",
- "js/offline.js": "sha256-guI/MWS5WYQjkOSWhpoOWf24/HoReTgkn1GZ8M6USLQ=",
+ "js/offline.js": "sha256-Pu/kaF9MBt/lFj9+hq4vbhalIbczOqJHn7ccb6Dm7CU=",
  "js/report.js": "sha256-t25RHk2QB6tUzD8tbJ0kwM2/ZzRLxFpLzYOot5E9Xco=",
  "js/sample.js": "sha256-Ayt9jiLogHZzSZFTJgG9KUfhoXG6MRMh4YDklkvSs/s=",
  "js/stats.js": "sha256-zzBTTMtk87tvJrRJ0WhOU3KiN5SAGMegOiOix0terWc=",
