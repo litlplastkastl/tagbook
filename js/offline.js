@@ -5,7 +5,7 @@ const say = t => { offlineNote.textContent = t; };
 
 export async function startOffline(atHome) {
   const sw = navigator.serviceWorker; if (!sw || (location.hostname === 'localhost' && !location.search.includes('offline'))) return; // off while developing
-  const had = !!sw.controller, ready = () => say('Ready to use offline in this browser. Only AI help needs a connection.');
+  const had = !!sw.controller, ready = () => say('✓ Ready to use offline in this browser.');
   if (had) ready();
   sw.addEventListener('controllerchange', () => { ready(); if (had && atHome()) location.reload(); });
   try {

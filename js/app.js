@@ -19,16 +19,27 @@ async function home() {
   fill(root, h('div', { class: 'home' }, h('main', {},
     h('div', {}, h('div', { class: 'brand', style: { marginBottom: '20px' } }, h('span', { class: 'mark' }), 'Tagbook'), h('h1', {}, 'Highlight, tag and make sense of your material'),
       h('p', { class: 'lead' }, 'Interviews, articles, survey answers, images and recordings. Your documents stay in the folder you choose. Nothing is uploaded to Tagbook.')),
-    h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: guard(newProject) }, 'New project'), canUseFolders && h('button', { class: 'btn', onclick: guard(async () => { await store.openFolder(await window.showDirectoryPicker({ mode: 'readwrite' })); start(); }) }, 'Open project folder'),
+    h('div', { class: 'row' }, recents[0] && h('button', { class: 'btn primary', onclick: () => open(recents[0]) }, `Continue “${recents[0].name}”`), h('button', { class: recents[0] ? 'btn' : 'btn primary', onclick: guard(newProject) }, 'New project'), canUseFolders && h('button', { class: 'btn', onclick: guard(async () => { await store.openFolder(await window.showDirectoryPicker({ mode: 'readwrite' })); start(); }) }, 'Open project folder'),
       h('button', { class: 'btn', onclick: guard(openCopy) }, 'Open a copy (.zip)'), h('button', { class: 'btn quiet', onclick: guard(sample) }, 'Try it with a sample project')),
     !canUseFolders && h('p', { class: 'small' }, 'This browser can only keep projects inside itself. To save in a folder, or one synced by Google Drive, OneDrive or Dropbox, use Chrome or Edge on a computer.'),
-    offlineNote,
     recents.length > 0 && h('div', { class: 'stack' }, h('h3', {}, 'Recent projects'), h('div', {}, recents.map(r => h('div', { class: 'recent' }, h('button', { class: 'open', onclick: () => open(r) }, h('b', {}, r.name), h('span', { class: 'small' }, `${r.kind === 'folder' ? 'Folder: ' + r.label : 'Stored in this browser'}, ${plural(r.docs || 0, 'document')}, opened ${new Date(r.at).toLocaleDateString()}`)),
       h('button', { class: 'btn quiet', onclick: guard(async () => {
         if (r.kind === 'folder') { await store.forget(r.id); return home(); }
         if (await confirmBox('Delete this project?', `“${r.name}” is stored only in this browser. Deleting it removes its documents, highlights and tags for good.`, 'Delete project')) { await store.deleteBrowserProject(r.id); home(); }
-      }) }, r.kind === 'folder' ? 'Remove from list' : 'Delete'))))))));
+      }) }, r.kind === 'folder' ? 'Remove from list' : 'Delete'))))), guide())));
 }
+const step = (title, ...text) => h('li', {}, h('b', {}, title), h('p', {}, ...text)), b = t => h('b', {}, t);
+const drop = (title, hint, ...inside) => h('details', {}, h('summary', {}, h('b', {}, title), h('span', { class: 'small' }, hint)), ...inside);
+const guide = () => h('section', { class: 'guide', 'aria-label': 'Help' }, drop('How it works', 'Five steps, from adding files to getting results',
+  h('ol', {}, step('Start a project', 'Choose ', b('New project'), ', name it, and pick where to keep it. To look around first, open the sample project.'),
+    step('Add your files', 'Word, PDF, text, spreadsheets, images, audio and video. Choose ', b('Add files'), ' or drop them on the page.'),
+    step('Highlight and tag', 'Select any passage and type a tag, such as Cost or Family. Use the same tag wherever that idea comes up.'),
+    step('Get results', 'See your tags counted and compared in ', b('Stats'), '. Then export to Excel or download a Word report.'),
+    step('Come back any time', 'Your work saves as you go. Open this link again in the same browser and choose ', b('Continue'), '.'))),
+  drop('Good to know', 'Works offline, keeps your work private, saves as you go',
+  h('dl', {}, h('dt', {}, 'It works offline'), h('dd', {}, 'Open this link once with internet. After that it opens without a connection. Only AI help needs one.'),
+    h('dt', {}, 'Your projects are private'), h('dd', {}, 'Sharing this link shares the program, not your work. To send someone a project, open it and choose ', b('Share'), ', then ', b('Save a copy'), '.'),
+    h('dt', {}, 'Keep a backup'), h('dd', {}, 'A project stored in this browser is lost if the browser’s site data is cleared. Save a copy now and then, or keep the project in a folder.'))), offlineNote);
 async function placeDialog(title, ok, withName, name = '') {
   const n = h('input', { value: name, placeholder: 'For example, Patient interviews 2027' }), me = h('input', { value: store.me, placeholder: 'For example, Ana' });
   const radio = (v, t, help, on, off) => { const i = h('input', { type: 'radio', name: 'place', value: v, checked: on, disabled: off }); return h('label', { class: 'check' }, i, h('span', {}, t, h('span', { class: 'small', style: { display: 'block' } }, help))); };
