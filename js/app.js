@@ -7,6 +7,7 @@ import { ACCEPT, isSheet, importFile, readSheet, guessColumns, sheetDocs, transc
 import { initTips } from './charts.js';
 import { offlineNote, startOffline, retellOffline } from './offline.js';
 import { ai, MODELS, suggestTags, summarizeDoc, roughCost } from './ai.js';
+import { writeView, refreshWrite, sections, inSection, putIn, addSection, sourceRow } from './write.js';
 import { tagsView, quotesView, statsView, reportView, exportDialog, summaryBox } from './views.js';
 
 const root = document.getElementById('app');
@@ -31,11 +32,12 @@ async function home() {
 }
 const step = (title, ...text) => h('li', {}, h('b', {}, title), h('p', {}, ...text)), b = t => h('b', {}, t);
 const drop = (title, hint, ...inside) => h('details', {}, h('summary', {}, h('b', {}, title), h('span', { class: 'small' }, hint)), ...inside);
-const guide = () => h('section', { class: 'guide', 'aria-label': L`Help` }, drop(L`How it works`, L`Five steps, from adding files to getting results`,
+const guide = () => h('section', { class: 'guide', 'aria-label': L`Help` }, drop(L`How it works`, L`Six steps, from adding files to getting results`,
   h('ol', {}, step(L`Start a project`, L`Choose `, b(L`New project`), L`, name it, and pick where to keep it. To look around first, open the sample project.`),
     step(L`Add your files`, L`Word, PDF, text, spreadsheets, images, audio and video. Choose `, b(L`Add files`), L` or drop them on the page.`),
     step(L`Highlight and tag`, L`Select any passage and type a tag, such as Cost or Family. Use the same tag wherever that idea comes up.`),
     step(L`Get results`, L`See your tags counted and compared in `, b(L`Stats`), L`. Then export to Excel or download a Word report.`),
+    step(L`Write with your quotes`, L`In `, b(L`Write`), L`, make sections, send quotes to them as you tag, and draft with the citations done for you. Then copy it to Word or Wikipedia.`),
     step(L`Come back any time`, L`Your work saves as you go. Open this link again in the same browser and choose `, b(L`Continue`), '.'))),
   drop(L`Good to know`, L`Works offline, keeps your work private, saves as you go`,
   h('dl', {}, h('dt', {}, L`It works offline`), h('dd', {}, L`Open this link once with internet. After that it opens without a connection. Only AI help needs one.`),
@@ -68,13 +70,13 @@ async function changeLang(l) { // draws the page again in the new language, at t
 
 /* ---------- shell ---------- */
 function start() {
-  Object.assign(ui, { view: 'docs', docId: store.project.docs[0]?.id || null, active: null, filter: {}, stats: { tab: 'counts' } }); ui.suggestions.clear(); shell();
+  Object.assign(ui, { view: 'docs', docId: store.project.docs[0]?.id || null, active: null, filter: {}, stats: { tab: 'counts' }, sectionId: null, quotesFrom: 'section', quoteFind: '' }); ui.suggestions.clear(); shell();
 }
-const TABS = [['docs', 'Documents'], ['tags', 'Tags'], ['quotes', 'Highlights'], ['stats', 'Stats'], ['report', 'Summary and report']];
+const TABS = [['docs', 'Documents'], ['tags', 'Tags'], ['quotes', 'Highlights'], ['stats', 'Stats'], ['write', 'Write'], ['report', 'Summary and report']];
 function shell() {
   document.title = `${store.project.name} – Tagbook`; closePop(); viewer?.close(); viewer = null;
   statusEl = h('span', { class: 'status' }); body = h('div', { class: 'view' });
-  undoBtn = h('button', { class: 'btn quiet', title: L`Undo (Ctrl+Z)`, onclick: () => store.undo() }, L`Undo`); redoBtn = h('button', { class: 'btn quiet', title: L`Redo (Ctrl+Y)`, onclick: () => store.redo() }, L`Redo`);
+  undoBtn = h('button', { class: 'btn quiet', title: L`Undo (Ctrl+Z)`, 'aria-label': L`Undo`, onclick: () => store.undo() }, '↶'); redoBtn = h('button', { class: 'btn quiet', title: L`Redo (Ctrl+Y)`, 'aria-label': L`Redo`, onclick: () => store.redo() }, '↷');
   fill(root, h('div', { class: 'bar' }, h('button', { class: 'btn quiet', title: L`All projects`, 'aria-label': L`All projects`, onclick: guard(async () => { await store.close(); home(); }) }, h('span', { class: 'mark' })), h('span', { class: 'title', title: store.project.name }, store.project.name),
     h('div', { class: 'tabs', role: 'tablist' }, TABS.map(([id, t]) => h('button', { role: 'tab', 'data-tab': id, onclick: () => go(id) }, L(t)))), h('span', { class: 'grow' }), statusEl, undoBtn, redoBtn,
     h('button', { class: 'btn', onclick: () => exportDialog() }, L`Export to Excel`), h('button', { class: 'btn quiet', onclick: guard(shareDialog) }, L`Share`), h('button', { class: 'btn quiet', onclick: guard(settings) }, L`Settings`), langSwitch(changeLang, true)), body);
@@ -92,7 +94,7 @@ async function conflict() {
 export function go(view, opts = {}) {
   closePop(); if (view !== 'docs') { viewer?.close(); viewer = null; } ui.view = view; Object.assign(ui, opts);
   for (const b of root.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === view);
-  body.scrollTop = 0; ({ docs: docsView, tags: tagsView, quotes: quotesView, stats: statsView, report: reportView })[view](body);
+  body.scrollTop = 0; ({ docs: docsView, tags: tagsView, quotes: quotesView, stats: statsView, write: writeView, report: reportView })[view](body);
 }
 export async function jump(ref) { // to a highlight, or to a cited place in a document
   const q = ref.quoteId ? store.quote(ref.quoteId) : null, docId = q ? q.docId : ref.docId; if (!store.doc(docId)) return toast(L`That passage is no longer in the project.`);
@@ -104,9 +106,9 @@ export async function jump(ref) { // to a highlight, or to a cited place in a do
 store.on(what => {
   if (what === 'status') return status(); if (!store.project || !body?.isConnected) return;
   if (what === 'conflict') return conflict(); if (what === 'project') return shell();
-  status(); if (ui.view === 'docs') { if (ui.docId && !store.doc(ui.docId)) return openDoc(store.project.docs[0]?.id || null); drawSide(); drawInfo(); paint(); } else if (what === 'data' && !body.contains(document.activeElement?.closest('input,textarea,select'))) refresh();
+  status(); if (ui.view === 'docs') { if (ui.docId && !store.doc(ui.docId)) return openDoc(store.project.docs[0]?.id || null); drawSide(); drawInfo(); paint(); } else if (ui.view === 'write') { if (what === 'data') refreshWrite(); } else if (what === 'data' && !body.contains(document.activeElement?.closest('input,textarea,select'))) refresh();
 });
-export const refresh = () => { const y = body.scrollTop; ({ tags: tagsView, quotes: quotesView, stats: statsView, report: reportView })[ui.view]?.(body); body.scrollTop = y; };
+export const refresh = () => { const y = body.scrollTop; ({ tags: tagsView, quotes: quotesView, stats: statsView, write: refreshWrite, report: reportView })[ui.view]?.(body); body.scrollTop = y; };
 
 /* ---------- documents ---------- */
 function docsView(el) {
@@ -153,7 +155,7 @@ function paint(pending) { viewer?.show(store.project.quotes.filter(q => q.docId 
 function closePop() { if (!pop) return; const p = pop; pop = null; p.commit?.(); p.el.remove(); if (viewer?.pending) paint(); }
 function openPop({ sel, id, rect }) {
   closePop(); const el = h('div', { class: 'pop', role: 'dialog', 'aria-label': L`Tag this highlight` }), input = h('input', { placeholder: L`Type a tag, then Enter`, 'aria-label': L`Tag`, autocomplete: 'off' });
-  const chips = h('div', { class: 'chips' }), opts = h('div', { class: 'opts' }), foot = h('div', { class: 'row' }); let cur = 0, shown = [], note = null;
+  const chips = h('div', { class: 'chips' }), opts = h('div', { class: 'opts' }), foot = h('div', { class: 'row' }), into = h('div', { class: 'into' }); let cur = 0, shown = [], note = null;
   const q = () => id && store.quote(id);
   const make = () => { if (!q()) { id = uid('q'); store.project.quotes.push({ id, docId: ui.docId, ...sel, tags: [], comment: '', star: false, coder: store.me, created: new Date().toISOString() }); ui.active = id; } return q(); };
   const toggle = name => { store.edit(() => { const t = typeof name === 'string' ? store.makeTag(name) : name, k = make(), i = k.tags.indexOf(t.id); if (i >= 0) k.tags.splice(i, 1); else { k.tags.push(t.id); recent(t.id); } }); input.value = ''; cur = 0; draw(); input.focus(); };
@@ -166,6 +168,8 @@ function openPop({ sel, id, rect }) {
     cur = Math.min(cur, Math.max(0, shown.length - 1));
     fill(opts, shown.map((o, i) => h('button', { class: 'item' + (i === cur && f ? ' cur' : ''), title: o.tag?.definition || '', onclick: () => toggle(o.create || o.tag) }, o.tag ? h('span', { class: 'dot', style: { '--c': o.tag.color } }) : h('span', {}, '+'), h('span', { class: 't' }, o.label), h('span', { class: 'n' }, o.tag && has.has(o.tag.id) ? '✓' : !f && i < 9 ? h('kbd', {}, i + 1) : ''))), !shown.length && h('p', { class: 'small', style: { padding: '6px' } }, L`Type a name to make your first tag.`));
     fill(foot, h('button', { class: 'btn quiet' + (k?.star ? ' on' : ''), title: L`Key quotes can go straight into your report`, onclick: () => { store.edit(() => { const z = make(); z.star = !z.star; }); draw(); } }, k?.star ? L`★ Key quote` : L`☆ Key quote`), k ? h('button', { class: 'btn quiet danger', onclick: () => { store.edit(p => { p.quotes = p.quotes.filter(x => x.id !== id); }); ui.active = null; closePop(); toast(L`Highlight deleted.`, { action: L`Undo`, onAction: () => store.undo() }); } }, L`Delete`) : h('button', { class: 'btn quiet', onclick: () => { store.edit(make); draw(); } }, L`No tag`));
+    fill(into, sections().filter(s => k && inSection(s, k)).map(s => h('span', { class: 'chip sec' }, s.title, h('button', { 'aria-label': L`Remove ${s.title}`, onclick: () => { store.edit(() => putIn(s, q(), false), { undo: false }); draw(); } }, '×'))),
+      select([['', L`Add to a section…`], ...sections().filter(s => !k || !inSection(s, k)).map(s => [s.id, `${s.level === 2 ? '\u2003' : ''}${s.title}`]), ['+', L`+ New section…`]], '', guard(async v => { if (!v) return; const s = v === '+' ? await addSection() : sections().find(x => x.id === v); if (s) { if (!q()) store.edit(make); store.edit(() => putIn(s, q(), true), { undo: false }); } if (pop?.el === el) draw(); })));
     if (k && !note) { note = h('textarea', { placeholder: L`Comment`, 'aria-label': L`Comment`, value: k.comment || '' }); foot.before(note); }
     if (k && store.coders().length > 1) foot.append(h('span', { class: 'small' }, L`by ${k.coder}`));
   };
@@ -176,7 +180,7 @@ function openPop({ sel, id, rect }) {
     else if (/^[1-9]$/.test(e.key) && !input.value && shown[e.key - 1]) { e.preventDefault(); toggle(shown[e.key - 1].tag); }
   };
   el.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); closePop(); } };
-  add(el, [h('q', {}, sel ? clean(sel.text) || (sel.type === 'time' ? L`Clip ${fmtTime(sel.start)}–${fmtTime(sel.end)}` : L`Selected region`) : clean(q()?.text) || (q()?.type === 'time' ? L`Clip ${fmtTime(q().start)}–${fmtTime(q().end)}` : L`Selected region`)), chips, input, opts, foot]);
+  add(el, [h('q', {}, sel ? clean(sel.text) || (sel.type === 'time' ? L`Clip ${fmtTime(sel.start)}–${fmtTime(sel.end)}` : L`Selected region`) : clean(q()?.text) || (q()?.type === 'time' ? L`Clip ${fmtTime(q().start)}–${fmtTime(q().end)}` : L`Selected region`)), chips, input, opts, into, foot]);
   document.body.append(el); pop = { el, commit: () => { const k = q(); if (note && k && k.comment !== note.value.trim()) store.edit(() => { k.comment = note.value.trim(); }); } }; draw();
   const w = 300, ht = Math.min(440, innerHeight * .9); el.style.left = Math.max(8, Math.min(innerWidth - w - 8, rect.left)) + 'px';
   const below = innerHeight - rect.bottom; if (below > Math.min(ht, el.offsetHeight + 90) || below > rect.top) { el.style.top = Math.min(rect.bottom + 8, innerHeight - 200) + 'px'; el.style.maxHeight = innerHeight - Math.min(rect.bottom + 8, innerHeight - 200) - 8 + 'px'; } else { el.style.bottom = innerHeight - rect.top + 8 + 'px'; el.style.maxHeight = rect.top - 16 + 'px'; }
@@ -186,7 +190,7 @@ const recents = []; const recent = id => { const i = recents.indexOf(id); if (i 
 const rank = id => { const i = recents.indexOf(id); return i < 0 ? 99 : i; };
 document.addEventListener('mousedown', e => { if (pop && !pop.el.contains(e.target) && !e.target.closest('.mcard,.seg,dialog,#toasts')) { closePop(); } });
 document.addEventListener('keydown', e => {
-  if (!store.project || e.target.closest?.('input,textarea,select,dialog')) return; const k = e.key.toLowerCase();
+  if (!store.project || e.target.closest?.('input,textarea,select,dialog,[contenteditable=true]')) return; const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); closePop(); e.shiftKey ? store.redo() : store.undo(); } else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); closePop(); store.redo(); }
   else if (viewer?.media && !e.ctrlKey && !e.metaKey && !e.altKey) { const m = viewer.media; if (k === 'i') viewer.markStart(); else if (k === 'o') viewer.markEnd(); else if (k === 'k') m.paused ? m.play() : m.pause(); else if (k === 'j') m.currentTime -= 5; else if (k === 'l') m.currentTime += 5; }
 });
@@ -199,6 +203,7 @@ function drawInfo() {
   fill(infoEl, s && suggestionBox(d, s), h('div', { class: 'stack' }, h('h3', {}, L`Details`), attrs.length ? attrs.map(attrRow) : h('p', { class: 'small' }, L`Add details such as age, site or role to compare groups in Stats.`),
       h('div', { class: 'row' }, h('button', { class: 'btn', onclick: guard(async () => { const n = await prompt(L`New detail`, L`Detail name`, '', { ok: L`Add`, help: L`For example, Age, Site or Role. Every document can have its own value.` }); if (n) { store.edit(() => { d.attrs[n] ??= ''; }, { undo: false }); drawInfo(); } }) }, L`Add detail`), attrs.length > 0 && h('button', { class: 'btn quiet', onclick: guard(detailsTable) }, L`Edit as table`))),
     summaryBox({ title: L`Summary`, item: d, scope: 'doc', ai: d.text ? { chars: d.text.length, run: sig => summarizeDoc(d, sig) } : null, quotes: () => store.project.quotes.filter(q => q.docId === d.id) }),
+    sourceRow(d),
     h('div', { class: 'stack' }, h('h3', {}, L`Notes`), h('textarea', { 'aria-label': L`Notes`, placeholder: L`Your thoughts about this document`, value: d.notes || '', onchange: e => store.edit(() => { d.notes = e.target.value; }, { undo: false }) })),
     h('div', { class: 'row' }, h('button', { class: 'btn quiet', onclick: guard(async () => { const n = await prompt(L`Rename document`, L`Name`, d.name); if (n) { store.edit(() => { d.name = n; }, { undo: false }); openDoc(d.id); } }) }, L`Rename`), h('button', { class: 'btn quiet danger', onclick: guard(async () => { const n = store.project.quotes.filter(q => q.docId === d.id).length; if (await confirmBox(L`Remove this document?`, L`This removes “${d.name}”${n ? L` and its ${plural(n, 'highlight')}` : ''} from the project, including Tagbook’s copy of the file. It cannot be undone.`, L`Remove document`)) await store.removeDoc(d); }) }, L`Remove`)));
 }

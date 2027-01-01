@@ -78,7 +78,7 @@ export const store = {
   },
 
   /* open and create */
-  blank: name => ({ format: 'tagbook', version: 1, id: uid('p'), name, docs: [], tags: [], quotes: [], summary: '', refs: [], notes: '', ignoreWords: '', aiEnabled: false }),
+  blank: name => ({ format: 'tagbook', version: 1, id: uid('p'), name, docs: [], tags: [], quotes: [], sections: [], summary: '', refs: [], notes: '', ignoreWords: '', aiEnabled: false }),
   async create(name, handle) {
     const p = this.blank(name), place = handle ? new FolderPlace(handle) : new BrowserPlace(p.id);
     if (handle && await place.read() != null) throw new Error(L`That folder already holds a Tagbook project. Open it instead, or choose an empty folder.`);
@@ -229,7 +229,7 @@ export const store = {
     const res = { quotes: 0, docs: 0, tags: 0, coders: new Set() }, docMap = new Map(), tagMap = new Map(), before = p.tags.length;
     for (const d of inc.docs) {
       const same = p.docs.find(x => x.id === d.id && x.hash === d.hash) || p.docs.find(x => x.hash === d.hash && x.name === d.name) || p.docs.find(x => x.hash === d.hash && x.text);
-      if (same) { docMap.set(d.id, same.id); continue; }
+      if (same) { docMap.set(d.id, same.id); if (!same.source && d.source) same.source = d.source; continue; }
       if (!from.some(q => q.docId === d.id)) continue;
       const copy = { ...structuredClone(d), id: uid('d') }; if (d.file) { const b = await get(d.file); if (b) { copy.file = `${copy.id}-${safeName(d.fileName || d.name)}`; await this.place.putFile(copy.file, b); } }
       p.docs.push(copy); docMap.set(d.id, copy.id); res.docs++;
