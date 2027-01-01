@@ -43,6 +43,6 @@ export async function buildReport(store, opts) {
   }
   if (opts.docs) { const ds = p.docs.filter(d => d.summary); if (ds.length) { H(L`Document summaries`); for (const d of ds) { H(d.name, 2); P(d.summary); drafted(d); sources(d.refs); } } }
   const use = opts.ai && aiUse(p, []); if (use) { H(L`Use of AI`); P(use); }
-  const doc = new D.Document({ creator: 'Tagbook', title: p.name, styles: { default: { document: { run: { font: 'Calibri', size: 22 } }, title: { run: { size: 44, bold: true, color: '0F5F55' }, paragraph: { spacing: { after: 80 } } }, heading1: { run: { size: 30, bold: true, color: '0F5F55' }, paragraph: { spacing: { before: 360, after: 120 } } }, heading2: { run: { size: 24, bold: true }, paragraph: { spacing: { before: 240, after: 60 } } } } }, sections: [{ children: body }] });
+  const doc = new D.Document({ creator: '', lastModifiedBy: '', title: p.name, styles: { default: { document: { run: { font: 'Calibri', size: 22 } }, title: { run: { size: 44, bold: true, color: '0F5F55' }, paragraph: { spacing: { after: 80 } } }, heading1: { run: { size: 30, bold: true, color: '0F5F55' }, paragraph: { spacing: { before: 360, after: 120 } } }, heading2: { run: { size: 24, bold: true }, paragraph: { spacing: { before: 240, after: 60 } } } } }, sections: [{ children: body }] });
   return D.Packer.toBlob(doc);
 }

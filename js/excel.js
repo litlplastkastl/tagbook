@@ -14,7 +14,7 @@ export const quoteText = q => clean(q.text) || (q.type === 'time' ? L`[Recording
 // quotes: which highlights to list. stats: whether to add the stats sheets, which always cover the whole project.
 export async function buildWorkbook(store, quotes, { stats = true, attr, coders, coder } = {}) {
   await loadScript('vendor/exceljs.min.js');
-  const p = store.project, wb = new ExcelJS.Workbook(); wb.creator = 'Tagbook'; wb.created = new Date();
+  const p = store.project, wb = new ExcelJS.Workbook(); wb.creator = wb.lastModifiedBy = new String(''); /* a plain '' is written as "Unknown" */ wb.created = new Date();
   const tags = store.tree().map(x => x.tag), path = new Map(tags.map(t => [t.id, store.path(t.id)])), docs = new Map(p.docs.map(d => [d.id, d])), attrs = store.attrNames();
   const cell = v => typeof v === 'string' ? (v.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').length > 32700 ? v.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').slice(0, 32700) + L` [cut: Excel cell limit]` : v.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')) : v ?? null;
   const num = v => v !== '' && v != null && !isNaN(v) && String(Number(v)) === String(v) ? Number(v) : v;
