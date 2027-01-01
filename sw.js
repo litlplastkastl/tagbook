@@ -1,15 +1,16 @@
 // The CACHE and FILES lines are kept up to date by tools/offline.py. Do not edit those by hand.
 // Keeps a complete copy of the program in the browser. Projects are never touched here.
-const CACHE = 'tagbook-b7ff908427bb', FILES = {
+const CACHE = 'tagbook-008f6353331f', FILES = {
  "./": "sha256-TrWUzuhOK3Ja4/yG3jDDxPjtB1QLLVy1a7d6CLUvkBE=",
- "css/app.css": "sha256-phO6q5TwEijQv6QGDkX0IYozTSyiS0ErdyEo83g274Q=",
+ "css/app.css": "sha256-KhaAT2bGa/luVS1t8CU8jfy6iee/EN5Q7+9bbwPEB2c=",
  "js/ai.js": "sha256-dB+AK873SkvuIhQ4/Knxecaw52rte2ic6TuBxWG91SA=",
- "js/app.js": "sha256-5EngFUyQyE9Al6275pj7jafnRLzCe/ufdvzb440l2EA=",
+ "js/app.js": "sha256-ioXJyKqHcYTl2WXUw/HVEzUsLSrDO0xx3MtfgZfO8Y4=",
  "js/charts.js": "sha256-EzEQnWah3mosLPt8T45+H0WmI/VTxe1A+TE3I+bLRJs=",
  "js/cite.js": "sha256-cm3TH29NclFN+eh2DfFmKh3NbZBUqEaQD3k2ZvYdkwQ=",
+ "js/clip.js": "sha256-CsUJUWwX4yMEYxdJ5QHqVZn7hVzK1PmgM1LLYEgudtU=",
  "js/excel.js": "sha256-BcnQxII55AuGZQG+2Wd0qJeUCLs5nirrmVHsoSXumq4=",
- "js/i18n.js": "sha256-DC10Mchka3qXqYsr6Qk/0wp03PkUtW9xAetX+C9Fnl8=",
- "js/importers.js": "sha256-tQNKm/cWavZXelNIh4nnKF+UI4QxrC+g+jN7P3I6eJQ=",
+ "js/i18n.js": "sha256-G0EQJBghB6kSBB3iYjVj+UYtDe3F1zJ7mA1dJC5qHxA=",
+ "js/importers.js": "sha256-QYnUfu2QqfyhFJ2qmQz6pRZDp+QZbqW06cq8EgbYSSA=",
  "js/offline.js": "sha256-QNwRMYjy7Q3iITmZrHpUwKOoQ4p62gFFEdJGBhWkW2U=",
  "js/report.js": "sha256-Q1qC9GKZ4LrRRGqQx5JWucjITg4fsyThIerFhAbPojo=",
  "js/sample.js": "sha256-ZJPNZH+pesys5pHfT8uWKD6DJgHKxWlw/3O0sOO1qK8=",
@@ -19,7 +20,7 @@ const CACHE = 'tagbook-b7ff908427bb', FILES = {
  "js/util.js": "sha256-HWLPl7uiW9uxtswye7cGaOgU665BmWVHQUCfCNjWeYw=",
  "js/viewer.js": "sha256-9xaBm3ytAG5hzsDbGMzL3DO7Qt5KLXxa2RbH6OAV9cE=",
  "js/views.js": "sha256-ENlIXqUPWBa5KWvrEsEHBTOvBHvnAkJXSCmU+zIRe+s=",
- "js/write.js": "sha256-NYPN1BWGpI7bKv6CQPYiPeBf6rC8lG+u3k+rT629Fg8=",
+ "js/write.js": "sha256-bo+PFiJP4YaryQG5eGAeAzDai9SbY4AorFe7Bwf4DIw=",
  "vendor/LICENSES.txt": "sha256-qe2eUjhTn1fWYDQ7fYYE8dkpXhDpewtNdn0KnwL+pms=",
  "vendor/anthropic.mjs": "sha256-ikZt8tJwe8w3el0PD/e3R9KJbej0B4qydJuNPVG9paA=",
  "vendor/docx.umd.js": "sha256-aE51O9eNHOZeIKr0wCYvyeS9YPYb+L/9dTHqH9KJW+0=",

@@ -7,6 +7,7 @@ import { toast, guard, dialog, prompt, field, check, select, busy } from './ui.j
 import { where, quoteText } from './excel.js';
 import { L, lang } from './i18n.js';
 import { aiUse } from './ai.js';
+import { pageLink } from './clip.js';
 import * as C from './cite.js';
 
 const P = () => store.project, now = () => new Date().toISOString().slice(0, 10);
@@ -197,12 +198,12 @@ export async function sourceDialog(d) {
 }
 export function sourceRow(d) { // in the details panel beside a document
   const cx = C.context(P(), style() === 'wiki' ? 'apa' : style(), textLang()), r = C.isOwn(d) ? [{ s: L`Cited as ${clean(d.source.label) || d.name}` }] : C.isReady(d) ? C.reference(d, cx) : [{ s: L`Add author, year and title to cite this document when you write.` }];
-  return h('div', { class: 'stack' }, h('h3', {}, L`Source`), h('p', { class: 'small', style: { overflowWrap: 'anywhere' } }, r.map(x => x.i ? h('i', {}, x.s) : x.s)), h('div', {}, h('button', { class: 'btn', onclick: guard(() => sourceDialog(d)) }, d.source?.type ? L`Edit details` : L`Add source details`)));
+  return h('div', { class: 'stack' }, h('h3', {}, L`Source`), h('p', { class: 'small', style: { overflowWrap: 'anywhere' } }, r.map(x => x.i ? h('i', {}, x.s) : x.s)), d.seen && h('p', { class: 'small' }, L`Saved from the web on ${d.seen}.`, d.partial && [' ', L`Only the passages you chose.`], d.license && [' ', h('a', { href: d.license, target: '_blank', rel: 'noopener noreferrer' }, L`License`)]), h('div', {}, h('button', { class: 'btn', onclick: guard(() => sourceDialog(d)) }, d.source?.type ? L`Edit details` : L`Add source details`), /^https?:/.test(d.source?.url || '') && h('a', { class: 'btn quiet', href: pageLink(d), target: '_blank', rel: 'noopener noreferrer' }, L`Open the page`)));
 }
 async function citeDialog(chip) {
   const c = JSON.parse(chip.dataset.cite), cx = context(), d = C.docOf(c, cx), q = c.q && store.quote(c.q), at = d && q ? C.place(d, q) : {}, p = h('input', { value: c.p || '', placeholder: at.page || at.time || (at.para ? L`Paragraph ${at.para}` : '') }), y = check(L`The author is already named in the sentence`, c.y, null, L`Leaves out the name: Rivera (2021) found…`); let act = 'ok';
   const leave = (a, t, cls = 'btn') => h('button', { class: cls, type: 'button', onclick: e => { act = a; e.target.closest('dialog').close(); } }, t);
-  const ok = await dialog({ title: L`Citation`, ok: L`Save`, body: [h('p', {}, d ? d.name : L`This document is no longer in the project.`), d && field(L`Page`, p, L`Leave it empty to use the place where the highlight is.`), d && !['vancouver', 'notes', 'wiki'].includes(style()) && y, h('div', { class: 'row' }, q && leave('go', L`Go to the passage`), d && leave('source', d.source?.type ? L`Edit source details` : L`Add source details`), leave('del', L`Remove citation`, 'btn quiet danger'))] });
+  const ok = await dialog({ title: L`Citation`, ok: L`Save`, body: [h('p', {}, d ? d.name : L`This document is no longer in the project.`), d && field(L`Page`, p, L`Leave it empty to use the place where the highlight is.`), d && !['vancouver', 'notes', 'wiki'].includes(style()) && y, h('div', { class: 'row' }, q && leave('go', L`Go to the passage`), d && pageLink(d, q) && h('a', { class: 'btn', href: pageLink(d, q), target: '_blank', rel: 'noopener noreferrer' }, L`See it on the website`), d && leave('source', d.source?.type ? L`Edit source details` : L`Add source details`), leave('del', L`Remove citation`, 'btn quiet danger'))] });
   if (ok) { keep(); if (clean(p.value)) c.p = clean(p.value); else delete c.p; if (y.input.checked) c.y = true; else delete c.y; chip.dataset.cite = JSON.stringify(c); redrawChips(); save(); }
   else if (act === 'go') jump({ quoteId: c.q }); else if (act === 'source') await sourceDialog(d); else if (act === 'del') { keep(); chip.remove(); save(); }
 }

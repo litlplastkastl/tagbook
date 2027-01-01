@@ -8,6 +8,7 @@ import { initTips } from './charts.js';
 import { offlineNote, startOffline, retellOffline } from './offline.js';
 import { ai, MODELS, suggestTags, summarizeDoc, roughCost } from './ai.js';
 import { writeView, refreshWrite, sections, inSection, putIn, addSection, sourceRow } from './write.js';
+import { receive, listen, take, waitingNote, addClip, webDialog, pageLink } from './clip.js';
 import { tagsView, quotesView, statsView, reportView, exportDialog, summaryBox } from './views.js';
 
 const root = document.getElementById('app');
@@ -15,12 +16,13 @@ export const ui = { view: 'docs', docId: null, active: null, info: innerWidth > 
 let body, viewer, statusEl, undoBtn, redoBtn, sideDocs, sideTags, infoEl, pop, center;
 
 /* ---------- home ---------- */
+const openRecent = async r => { r.kind === 'folder' ? await store.openFolder(r.handle) : await store.openBrowser(r.id); start(); };
 async function home() {
   document.title = 'Tagbook'; closePop(); viewer?.close(); const recents = await store.recents();
-  const open = guard(async r => { r.kind === 'folder' ? await store.openFolder(r.handle) : await store.openBrowser(r.id); start(); });
+  const open = guard(openRecent);
   fill(root, h('div', { class: 'home' }, h('main', {},
     h('div', {}, h('div', { class: 'brand', style: { marginBottom: '20px' } }, h('span', { class: 'mark' }), 'Tagbook', h('span', { class: 'grow' }), langSwitch(changeLang)), h('h1', {}, L`Highlight, tag and make sense of your material`),
-      h('p', { class: 'lead' }, L`Interviews, articles, survey answers, images and recordings. Your documents stay in the folder you choose. Nothing is uploaded to Tagbook.`)),
+      h('p', { class: 'lead' }, L`Interviews, articles, survey answers, images and recordings. Your documents stay in the folder you choose. Nothing is uploaded to Tagbook.`)), waitingNote(home),
     h('div', { class: 'row' }, recents[0] && h('button', { class: 'btn primary', onclick: () => open(recents[0]) }, L`Continue “${recents[0].name}”`), h('button', { class: recents[0] ? 'btn' : 'btn primary', onclick: guard(newProject) }, L`New project`), canUseFolders && h('button', { class: 'btn', onclick: guard(async () => { await store.openFolder(await window.showDirectoryPicker({ mode: 'readwrite' })); start(); }) }, L`Open project folder`),
       h('button', { class: 'btn', onclick: guard(openCopy) }, L`Open a copy (.zip)`), h('button', { class: 'btn quiet', onclick: guard(sample) }, L`Try it with a sample project`)),
     !canUseFolders && h('p', { class: 'small' }, L`This browser can only keep projects inside itself. To save in a folder, or one synced by Google Drive, OneDrive or Dropbox, use Chrome or Edge on a computer.`),
@@ -34,7 +36,7 @@ const step = (title, ...text) => h('li', {}, h('b', {}, title), h('p', {}, ...te
 const drop = (title, hint, ...inside) => h('details', {}, h('summary', {}, h('b', {}, title), h('span', { class: 'small' }, hint)), ...inside);
 const guide = () => h('section', { class: 'guide', 'aria-label': L`Help` }, drop(L`How it works`, L`Six steps, from adding files to getting results`,
   h('ol', {}, step(L`Start a project`, L`Choose `, b(L`New project`), L`, name it, and pick where to keep it. To look around first, open the sample project.`),
-    step(L`Add your files`, L`Word, PDF, text, spreadsheets, images, audio and video. Choose `, b(L`Add files`), L` or drop them on the page.`),
+    step(L`Add your files`, L`Word, PDF, text, spreadsheets, images, audio and video. Choose `, b(L`Add files`), L` or drop them on the page. For articles online, choose `, b(L`Add from the web`), L` and highlight them while you read.`),
     step(L`Highlight and tag`, L`Select any passage and type a tag, such as Cost or Family. Use the same tag wherever that idea comes up.`),
     step(L`Get results`, L`See your tags counted and compared in `, b(L`Stats`), L`. Then export to Excel or download a Word report.`),
     step(L`Write with your quotes`, L`In `, b(L`Write`), L`, make sections, send quotes to them as you tag, and draft with the citations done for you. Then copy it to Word or Wikipedia.`),
@@ -71,7 +73,10 @@ async function changeLang(l) { // draws the page again in the new language, at t
 
 /* ---------- shell ---------- */
 function start() {
-  Object.assign(ui, { view: 'docs', docId: store.project.docs[0]?.id || null, active: null, filter: {}, stats: { tab: 'counts' }, sectionId: null, quotesFrom: 'section', quoteFind: '' }); ui.suggestions.clear(); shell();
+  Object.assign(ui, { view: 'docs', docId: store.project.docs[0]?.id || null, active: null, filter: {}, stats: { tab: 'counts' }, sectionId: null, quotesFrom: 'section', quoteFind: '' }); ui.suggestions.clear(); shell(); const c = take(); if (c) guard(async () => showClip(await addClip(c)))();
+}
+function showClip(r) { // brings a page that just arrived into view, unless the person is busy with something else
+  toast(r.text, { ms: 9000 }); if (document.querySelector('dialog[open]')) return; if (ui.view === 'docs') openDoc(r.docId, r.quoteId); if (r.quoteId && ui.view === 'docs') guard(jump)({ quoteId: r.quoteId });
 }
 const TABS = [['docs', 'Documents'], ['tags', 'Tags'], ['quotes', 'Highlights'], ['stats', 'Stats'], ['write', 'Write'], ['report', 'Summary and report']];
 function shell() {
@@ -114,8 +119,8 @@ export const refresh = () => { const y = body.scrollTop; ({ tags: tagsView, quot
 /* ---------- documents ---------- */
 function docsView(el) {
   sideDocs = h('div', { class: 'scroll' }); sideTags = h('div', { class: 'scroll' }); infoEl = h('aside', { class: 'side info' }); center = h('div', { class: 'center' });
-  const f1 = h('input', { type: 'search', placeholder: L`Find a document`, value: ui.find, oninput: e => { ui.find = e.target.value; drawSide(); } });
-  fill(el, h('div', { class: 'work' }, h('nav', { class: 'side' }, h('section', {}, h('header', {}, h('h3', {}, L`Documents`), h('button', { class: 'btn', onclick: guard(() => addFiles()) }, L`Add files`)), store.project.docs.length > 8 && h('div', { class: 'find' }, f1), sideDocs),
+  const f1 = h('input', { type: 'search', placeholder: L`Find a document`, value: ui.find, oninput: e => { ui.find = e.target.value; drawSide(); } }), web = h('div', { class: 'find' }, h('button', { class: 'btn quiet', title: 'Tagbook Web Clipper', onclick: guard(async () => { const r = await webDialog(); if (r) showClip(r); }) }, L`Add from the web`));
+  fill(el, h('div', { class: 'work' }, h('nav', { class: 'side' }, h('section', {}, h('header', {}, h('h3', {}, L`Documents`), h('button', { class: 'btn', onclick: guard(() => addFiles()) }, L`Add files`)), store.project.docs.length > 8 && h('div', { class: 'find' }, f1), sideDocs, web),
     h('section', {}, h('header', {}, h('h3', {}, L`Tags`), h('button', { class: 'btn quiet', onclick: guard(newTag) }, L`New tag`)), sideTags)), center, infoEl));
   drawSide(); openDoc(ui.docId, ui.active);
 }
@@ -172,7 +177,7 @@ function openPop({ sel, id, rect }) {
     fill(into, sections().filter(s => k && inSection(s, k)).map(s => h('span', { class: 'chip sec' }, s.title, h('button', { 'aria-label': L`Remove ${s.title}`, onclick: () => { store.edit(() => putIn(s, q(), false), { undo: false }); draw(); } }, '×'))),
       select([['', L`Add to a section…`], ...sections().filter(s => !k || !inSection(s, k)).map(s => [s.id, `${s.level === 2 ? '\u2003' : ''}${s.title}`]), ['+', L`+ New section…`]], '', guard(async v => { if (!v) return; const s = v === '+' ? await addSection() : sections().find(x => x.id === v); if (s) { if (!q()) store.edit(make); store.edit(() => putIn(s, q(), true), { undo: false }); } if (pop?.el === el) draw(); })));
     if (k && !note) { note = h('textarea', { placeholder: L`Comment`, 'aria-label': L`Comment`, value: k.comment || '' }); foot.before(note); }
-    if (k && store.coders().length > 1) foot.append(h('span', { class: 'small' }, L`by ${k.coder}`)); if (k?.suggested) foot.append(h('span', { class: 'aimark' }, L`Suggested by AI`));
+    if (k && store.coders().length > 1) foot.append(h('span', { class: 'small' }, L`by ${k.coder}`)); if (k?.suggested) foot.append(h('span', { class: 'aimark' }, L`Suggested by AI`)); const site = k && pageLink(store.doc(k.docId), k); if (site) foot.append(h('a', { class: 'btn quiet', href: site, target: '_blank', rel: 'noopener noreferrer' }, L`See it on the website`));
   };
   input.oninput = () => { cur = 0; draw(); };
   input.onkeydown = e => {
@@ -274,5 +279,5 @@ export async function settings() {
   store.setMe(me.value); ai.setKey(key.value.trim(), keep.input.checked); localStorage.tagbookModel = model.value; store.edit(() => { p.name = name.value.trim(); p.aiEnabled = on.input.checked; }, { undo: false }); store.remember(); shell();
 }
 
-initTips(); startOffline(() => !!root.querySelector('.home')); home().catch(e => { console.error(e); fill(root, h('p', { class: 'boot' }, L`Tagbook could not use this browser’s storage. Leave private browsing, or allow site data, then reload.`)); });
+initTips(); startOffline(() => !!root.querySelector('.home')); listen(showClip); receive(root, openRecent, newProject).catch(fail).then(sent => sent === true || home()).catch(e => { console.error(e); fill(root, h('p', { class: 'boot' }, L`Tagbook could not use this browser’s storage. Leave private browsing, or allow site data, then reload.`)); });
 if (location.hostname === 'localhost') window.tagbook = { store, ui, go, get viewer() { return viewer; } }; // for testing

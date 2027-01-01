@@ -40,6 +40,7 @@ function htmlText(html) {
   d.querySelectorAll('p,div,li,h1,h2,h3,h4,h5,h6,tr,blockquote,section,article').forEach(x => x.append('\n'));
   return d.body.textContent.split('\n').map(clean).join('\n');
 }
+export const webText = html => tidy(htmlText(html));
 function rtfText(s) {
   const out = [], stack = []; let skip = false, uc = 1, eat = 0;
   const re = /\\([a-z]+)(-?\d+)? ?|\\'([0-9a-f]{2})|\\([^a-z])|([{}])|[\r\n]+|([^\\{}\r\n]+)/gi; let m;
