@@ -83,4 +83,10 @@ export async function summarizeQuotes(store, quotes, about, signal) {
   const r = await ask({ signal, system: SUM, content: `<passages>\n${lines.join('\n')}\n</passages>\n\n${about}` });
   return { ...cite(r.text, src), cost: r.cost };
 }
+// What AI did in this project, so it can be disclosed. Highlights carry `suggested`, summaries `summaryAI`, sections `ai`.
+export function aiUse(p, sections = p.sections || []) {
+  const n = { quotes: p.quotes.filter(q => q.suggested).length, sums: [p, ...p.tags, ...p.docs].filter(x => x.summaryAI && clean(x.summary)).length, sections: sections.filter(s => s.ai).length };
+  if (!n.quotes && !n.sums && !n.sections) return '';
+  return [L`Tool: Claude, by Anthropic.`, n.quotes && L`Highlights suggested by AI and accepted by a person: ${n.quotes} of ${p.quotes.length}.`, n.sums && L`Summaries first drafted by AI: ${n.sums}.`, n.sections && L`Sections that began with an AI draft: ${n.sections}.`].filter(Boolean).join(' ');
+}
 export const quoteChars = qs => qs.reduce((n, q) => n + q.text.length + 60, 0);

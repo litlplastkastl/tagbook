@@ -6,6 +6,7 @@ import { ui, jump, go } from './app.js';
 import { toast, guard, dialog, prompt, field, check, select, busy } from './ui.js';
 import { where, quoteText } from './excel.js';
 import { L, lang } from './i18n.js';
+import { aiUse } from './ai.js';
 import * as C from './cite.js';
 
 const P = () => store.project, now = () => new Date().toISOString().slice(0, 10);
@@ -78,7 +79,7 @@ export function writeView(host) {
   fill(el, h('div', { class: 'work write' }, h('nav', { class: 'side' }, h('header', {}, h('h3', {}, L`Sections`), h('button', { class: 'btn', onclick: guard(add) }, L`New section`)), listEl, P().tags.length > 0 && h('div', { class: 'find' }, h('button', { class: 'btn quiet', onclick: guard(fromTags) }, L`Add sections from tags`))),
     h('div', { class: 'center' }, h('div', { class: 'docbar' }, tool('B', L`Bold`, cmd('bold'), 'tb'), tool('I', L`Italic`, cmd('italic'), 'ti'), tool('“ ”', L`Block quote`, toggleQuote), style() === 'wiki' && tool('[[ ]]', L`Wikipedia link: select the words first`, wikiLink), h('span', { class: 'grow' }), countEl,
       small(L`Citation style`, select(C.STYLES.map(([v, t]) => [v, L(t)]), style(), v => { quiet(() => { P().citeStyle = v; }); writeView(el); })), small(style() === 'wiki' ? L`Which Wikipedia` : L`Language of the text`, select([['en', 'English'], ['es', 'Español']], textLang(), v => { quiet(() => { P().citeLang = v; }); writeView(el); })),
-      h('button', { class: 'btn primary', onclick: guard(copyDialog) }, L`Copy or download`)), h('div', { class: 'host' }, h('div', { class: 'paper' }, title, ed))),
+      h('button', { class: 'btn primary', onclick: guard(copyDialog) }, L`Copy or download`)), h('div', { class: 'host' }, h('div', { class: 'paper' }, title, s.ai && h('div', { class: 'aibox' }, check(L`This section began with an AI draft`, true, v => quiet(() => { if (v) s.ai = true; else delete s.ai; }), L`Check it against your sources and make it yours. Many journals and universities ask you to disclose this.`)), ed))),
     h('aside', { class: 'side info' }, quoteEl)));
   drawList(); drawQuotes(); count();
 }
@@ -139,7 +140,7 @@ async function fromTags() {
   const have = new Set(sections().flatMap(s => s.tags)), rows = store.tree().filter(({ tag }) => !have.has(tag.id)).map(({ tag, depth }) => { const c = check(h('span', { class: 'chip', style: { '--c': tag.color } }, tag.name), true); c.style.paddingLeft = Math.min(depth, 3) * 18 + 'px'; return { tag, depth, c }; });
   if (!rows.length) return toast(L`Every tag already has a section.`);
   const ok = await dialog({ title: L`Sections from tags`, ok: L`Add sections`, body: [h('p', {}, L`Each tag you choose becomes a section that fills with its highlights, including the ones you tag later. If the tag has a summary, the section starts with it.`), h('div', { style: { maxHeight: '46vh', overflow: 'auto', display: 'grid', gap: '6px' } }, rows.map(r => r.c))], check: () => rows.some(r => r.c.input.checked) ? '' : L`Choose at least one tag.` }); if (!ok) return;
-  const on = new Set(rows.filter(r => r.c.input.checked).map(r => r.tag.id)), made = rows.filter(r => on.has(r.tag.id)).map(({ tag }) => newSection(tag.name, { level: on.has(tag.parent) || have.has(tag.parent) ? 2 : 1, tags: [tag.id], blocks: fromText(tag.summary || '', tag.refs) }));
+  const on = new Set(rows.filter(r => r.c.input.checked).map(r => r.tag.id)), made = rows.filter(r => on.has(r.tag.id)).map(({ tag }) => newSection(tag.name, { level: on.has(tag.parent) || have.has(tag.parent) ? 2 : 1, tags: [tag.id], blocks: fromText(tag.summary || '', tag.refs), ...(tag.summaryAI && clean(tag.summary) && { ai: true }) }));
   quiet(() => { sections().push(...made); }); ui.sectionId = made[0].id; writeView(el);
 }
 
@@ -220,16 +221,18 @@ async function toDocx(b) {
   return D.Packer.toBlob(new D.Document({ creator: '', lastModifiedBy: '', styles: { default: { document: { run: { font: 'Calibri', size: 22 } } } }, footnotes: Object.fromEntries(b.notes.map((n, i) => [i + 1, { children: [new D.Paragraph({ children: n.flatMap(run) })] }])), sections: [{ children }] }));
 }
 const SAYS = {
+  ai: p => L`${p.s.title} began with an AI draft. Wikipedia has rules about AI-written text, so check them and rewrite it in your own words.`,
   gone: () => L`A citation points to a document that was removed.`, unset: p => L`${p.d.name}: add its source details, or it will not be in the references.`, missing: p => L`${p.d.name}: still missing ${fieldList(p.fields)}.`, pages: p => L`${p.d.name}: check the page numbers. Write the number printed on the PDF’s first page in its details.`,
   own: p => L`${p.d.name}: Wikipedia does not accept unpublished material as a source. Find a published one, or leave this out.`, nocite: p => L`No citation in ${p.s.title}: “${p.text}…”`, long: p => L`Long quote in ${p.s.title} (${plural(p.n, 'word')}). Wikipedia prefers your own words with short quotes: “${p.text}…”`,
 };
 async function copyDialog() {
-  const wiki = style() === 'wiki', box = h('div', { class: 'stack' }); let all = true;
+  const wiki = style() === 'wiki', box = h('div', { class: 'stack' }); let all = true, noted = false;
   const draw = () => {
-    const ss = all ? sections() : [current()], out = wiki ? null : C.build(P(), ss, style(), textLang()), text = wiki ? C.wikitext(P(), ss, textLang()) : '', ps = C.problems(P(), ss, style(), textLang());
+    const ss = all ? sections() : [current()], out = wiki ? null : C.build(P(), ss, style(), textLang()), text = wiki ? C.wikitext(P(), ss, textLang()) : '', ps = C.problems(P(), ss, style(), textLang()), use = aiUse(P(), ss);
+    if (wiki) ps.unshift(...ss.filter(s => s.ai).map(s => ({ k: 'ai', s }))); if (out && use && noted) out.blocks.push({ h: 1, text: L`Use of AI` }, { c: [{ s: use }] });
     const copy = guard(async () => { if (wiki) await navigator.clipboard.writeText(text); else await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([toHtml(out)], { type: 'text/html' }), 'text/plain': new Blob([toPlain(out)], { type: 'text/plain' }) })]); toast(wiki ? L`Copied. Paste it in Wikipedia’s source editor.` : L`Copied. Paste it in Word.`); });
     const view = wiki ? h('textarea', { class: 'wikitext', readonly: true, rows: 12, value: text, 'aria-label': L`Wikitext` }) : h('div', { class: 'preview' }); if (!wiki) view.append(...new DOMParser().parseFromString(toHtml(out), 'text/html').body.childNodes);
-    fill(box, ps.length > 0 && h('div', { class: 'checks' }, h('b', {}, L`Worth checking first`), h('ul', {}, ps.slice(0, 40).map(p => h('li', {}, SAYS[p.k](p), p.d && p.k !== 'own' && [' ', h('button', { class: 'link', type: 'button', onclick: guard(async () => { if (await sourceDialog(p.d)) draw(); }) }, L`Fix`)])))), view,
+    fill(box, ps.length > 0 && h('div', { class: 'checks' }, h('b', {}, L`Worth checking first`), h('ul', {}, ps.slice(0, 40).map(p => h('li', {}, SAYS[p.k](p), p.d && p.k !== 'own' && [' ', h('button', { class: 'link', type: 'button', onclick: guard(async () => { if (await sourceDialog(p.d)) draw(); }) }, L`Fix`)])))), use && h('div', { class: 'aibox' }, h('p', {}, h('b', {}, L`Use of AI`), ' ', use), !wiki && check(L`Add this note to the text`, noted, v => { noted = v; draw(); })), view,
       h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: copy }, wiki ? L`Copy as wikitext` : L`Copy for Word`), !wiki && h('button', { class: 'btn', type: 'button', onclick: e => busy(e.currentTarget, L`Preparing…`, async () => download(await toDocx(out), `${safeName(P().name)} ${now()}.docx`)) }, L`Download as Word file`)),
       style() === 'notes' && h('p', { class: 'small' }, L`The Word file has real footnotes. Copying puts them as a numbered list at the end.`), wiki && h('p', { class: 'small' }, L`If your first section is called Introduction or Lead, it goes at the top without a heading. Use the preview on Wikipedia before you publish.`));
   };

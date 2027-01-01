@@ -1,7 +1,7 @@
 import { h, fill, add, clean, plural, cmp, fmtTime, pickFiles, download, safeName, locate, uid } from './util.js';
 import { store, canUseFolders } from './store.js';
 import { Viewer } from './viewer.js';
-import { toast, fail, guard, dialog, confirmBox, prompt, field, check, select, busy, langSwitch } from './ui.js';
+import { toast, fail, guard, dialog, confirmBox, prompt, field, check, select, busy, langSwitch, privacyNote } from './ui.js';
 import { L, setLang, locale } from './i18n.js';
 import { ACCEPT, isSheet, importFile, readSheet, guessColumns, sheetDocs, transcriptFrom } from './importers.js';
 import { initTips } from './charts.js';
@@ -42,7 +42,8 @@ const guide = () => h('section', { class: 'guide', 'aria-label': L`Help` }, drop
   drop(L`Good to know`, L`Works offline, keeps your work private, saves as you go`,
   h('dl', {}, h('dt', {}, L`It works offline`), h('dd', {}, L`Open this link once with internet. After that it opens without a connection. Only AI help needs one.`),
     h('dt', {}, L`Your projects are private`), h('dd', {}, L`Sharing this link shares the program, not your work. To send someone a project, open it and choose `, b(L`Share`), L`, then `, b(L`Save a copy`), '.'),
-    h('dt', {}, L`Keep a backup`), h('dd', {}, L`A project stored in this browser is lost if the browser’s site data is cleared. Save a copy now and then, or keep the project in a folder.`))), offlineNote);
+    h('dt', {}, L`Keep a backup`), h('dd', {}, L`A project stored in this browser is lost if the browser’s site data is cleared. Save a copy now and then, or keep the project in a folder.`),
+    h('dt', {}, L`Other people’s work in Tagbook`), h('dd', {}, L`Tagbook is built with open source libraries. `, h('a', { href: 'vendor/LICENSES.txt', target: '_blank', rel: 'noopener' }, L`Read their licenses`), '.'))), offlineNote);
 async function placeDialog(title, ok, withName, name = '') {
   const n = h('input', { value: name, placeholder: L`For example, Patient interviews 2027` }), me = h('input', { value: store.me, placeholder: L`For example, Ana` });
   const radio = (v, t, help, on, off) => { const i = h('input', { type: 'radio', name: 'place', value: v, checked: on, disabled: off }); return h('label', { class: 'check' }, i, h('span', {}, t, h('span', { class: 'small', style: { display: 'block' } }, help))); };
@@ -171,7 +172,7 @@ function openPop({ sel, id, rect }) {
     fill(into, sections().filter(s => k && inSection(s, k)).map(s => h('span', { class: 'chip sec' }, s.title, h('button', { 'aria-label': L`Remove ${s.title}`, onclick: () => { store.edit(() => putIn(s, q(), false), { undo: false }); draw(); } }, '×'))),
       select([['', L`Add to a section…`], ...sections().filter(s => !k || !inSection(s, k)).map(s => [s.id, `${s.level === 2 ? '\u2003' : ''}${s.title}`]), ['+', L`+ New section…`]], '', guard(async v => { if (!v) return; const s = v === '+' ? await addSection() : sections().find(x => x.id === v); if (s) { if (!q()) store.edit(make); store.edit(() => putIn(s, q(), true), { undo: false }); } if (pop?.el === el) draw(); })));
     if (k && !note) { note = h('textarea', { placeholder: L`Comment`, 'aria-label': L`Comment`, value: k.comment || '' }); foot.before(note); }
-    if (k && store.coders().length > 1) foot.append(h('span', { class: 'small' }, L`by ${k.coder}`));
+    if (k && store.coders().length > 1) foot.append(h('span', { class: 'small' }, L`by ${k.coder}`)); if (k?.suggested) foot.append(h('span', { class: 'aimark' }, L`Suggested by AI`));
   };
   input.oninput = () => { cur = 0; draw(); };
   input.onkeydown = e => {
@@ -263,12 +264,12 @@ addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].inclu
 async function shareDialog() {
   const save = h('button', { class: 'btn', type: 'button', onclick: e => busy(e.currentTarget, L`Preparing…`, async () => { const { blob, missing } = await store.exportZip(); download(blob, `${safeName(store.project.name)} ${new Date().toISOString().slice(0, 10)}.zip`); if (missing.length) toast(L`These files were missing and are not in the copy: ${missing.join(', ')}`, { bad: true }); }) }, L`Save a copy`);
   const merge = h('button', { class: 'btn', type: 'button', onclick: e => { const b = e.currentTarget; pickFiles({ accept: '.zip' }).then(([f]) => f && busy(b, L`Adding…`, async () => { const r = await store.mergeZip(f, me => prompt(L`Whose work is this?`, L`Their name`, '', { ok: L`Add their work`, help: L`Every highlight in that copy is marked “${me}”, the same name as yours.` })); if (r) { document.querySelector('dialog[open]')?.close(); shell(); toast(L`Added ${plural(r.quotes, 'highlight')} by ${[...r.coders].join(', ')}${r.docs ? `, ${plural(r.docs, 'new document')}` : ''}${r.tags ? `, ${plural(r.tags, 'new tag')}` : ''}.`); } })); } }, L`Add another person’s work`);
-  await dialog({ title: L`Share this project`, ok: null, cancel: L`Close`, body: [h('div', { class: 'stack' }, h('h3', {}, L`Send a copy`), h('p', {}, L`Makes one .zip file with your documents, tags and highlights. It works as a backup, or someone else can open it on their own computer.`), h('div', {}, save)), h('div', { class: 'stack' }, h('h3', {}, L`Bring work back together`), h('p', {}, L`Adds the highlights from another person’s copy to yours, marked with their name. Then compare the two of you under Stats, Coder agreement.`), h('div', {}, merge))] });
+  await dialog({ title: L`Share this project`, ok: null, cancel: L`Close`, body: [h('div', { class: 'stack' }, h('h3', {}, L`Send a copy`), h('p', {}, L`Makes one .zip file with your documents, tags and highlights. It works as a backup, or someone else can open it on their own computer.`), privacyNote(), h('div', {}, save)), h('div', { class: 'stack' }, h('h3', {}, L`Bring work back together`), h('p', {}, L`Adds the highlights from another person’s copy to yours, marked with their name. Then compare the two of you under Stats, Coder agreement.`), h('div', {}, merge))] });
 }
 export async function settings() {
   const p = store.project, name = h('input', { value: p.name }), me = h('input', { value: store.me }), key = h('input', { type: 'password', value: ai.key(), autocomplete: 'off', placeholder: 'sk-ant-…' }), model = select(MODELS.map(m => [m.id, L(m.name)]), ai.model().id), keep = check(L`Remember the key on this computer`, !!localStorage.tagbookKey, null, L`Otherwise it is forgotten when you close this tab. Leave it off on shared computers.`);
   const more = h('div', { class: 'stack', hidden: !p.aiEnabled }, h('p', { class: 'small' }, L`You pay Anthropic directly for what you use, usually a few cents per document. The text you ask about is sent to Anthropic, which keeps it for a limited time under its API terms. Check your ethics approval before using it with participant data.`), field(L`Claude API key`, key, h('span', {}, L`Create one at platform.claude.com. It stays in this browser and is never saved in the project.`)), keep, field(L`Model`, model));
-  const on = check(L`Use AI in this project`, p.aiEnabled, v => { more.hidden = !v; }, L`Adds buttons that draft summaries and suggest tags. You review everything. Off by default.`);
+  const on = check(L`Use AI in this project`, p.aiEnabled, v => { more.hidden = !v; }, L`Adds buttons that draft summaries and suggest tags. You review everything, and it stays labeled as AI work. Off by default.`);
   const r = await dialog({ title: L`Settings`, ok: L`Save`, body: [field(L`Project name`, name), field(L`Your name`, me, L`Used on highlights you make from now on.`), h('h3', {}, L`AI help`), on, more], check: () => !name.value.trim() || !me.value.trim() ? L`The names cannot be empty.` : '', read: () => true }); if (!r) return;
   store.setMe(me.value); ai.setKey(key.value.trim(), keep.input.checked); localStorage.tagbookModel = model.value; store.edit(() => { p.name = name.value.trim(); p.aiEnabled = on.input.checked; }, { undo: false }); store.remember(); shell();
 }

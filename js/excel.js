@@ -29,16 +29,17 @@ export async function buildWorkbook(store, quotes, { stats = true, attr, coders,
   };
   const order = new Map(p.docs.map((d, i) => [d.id, i]));
   const qs = [...quotes].sort((a, b) => order.get(a.docId) - order.get(b.docId) || (a.page || 0) - (b.page || 0) || (a.start || 0) - (b.start || 0));
-  const lead = (q, i) => { const d = docs.get(q.docId); return [i + 1, d.name, where(d, q), quoteText(q)]; }, tail = q => { const d = docs.get(q.docId); return [q.comment || '', q.star ? L`Yes` : '', q.coder, new Date(q.created), ...attrs.map(a => num(d.attrs?.[a] ?? ''))]; };
-  const leadC = [[L`No.`, 7], [L`Document`, 26], [L`Location`, 16], [L`Highlighted text`, 80]], tailC = [[L`Comment`, 36], [L`Key quote`, 10], [L`Tagged by`, 16], [L`Date`, 12, 'yyyy-mm-dd'], ...attrs.map(a => [a, 16])];
+  const anyQ = p.quotes.some(q => q.suggested), anyS = [...p.tags, ...p.docs].some(x => x.summaryAI), mark = (v, on) => on ? [v ? L`Yes` : ''] : [], sumC = anyS ? [[L`Summary first drafted by AI`, 14]] : []; // AI columns appear only if AI was used
+  const lead = (q, i) => { const d = docs.get(q.docId); return [i + 1, d.name, where(d, q), quoteText(q)]; }, tail = q => { const d = docs.get(q.docId); return [q.comment || '', q.star ? L`Yes` : '', q.coder, new Date(q.created), ...mark(q.suggested, anyQ), ...attrs.map(a => num(d.attrs?.[a] ?? ''))]; };
+  const leadC = [[L`No.`, 7], [L`Document`, 26], [L`Location`, 16], [L`Highlighted text`, 80]], tailC = [[L`Comment`, 36], [L`Key quote`, 10], [L`Tagged by`, 16], [L`Date`, 12, 'yyyy-mm-dd'], ...(anyQ ? [[L`Suggested by AI`, 12]] : []), ...attrs.map(a => [a, 16])];
   const sorted = q => q.tags.map(t => path.get(t)).filter(Boolean).sort();
 
   sheet(L`Highlights`, [...leadC, [L`Tags`, 40], ...tailC], qs.map((q, i) => [...lead(q, i), sorted(q).join('; '), ...tail(q)]));
   sheet(L`One row per tag`, [...leadC, [L`Tag`, 32], [L`Top-level tag`, 22], ...tailC], qs.flatMap((q, i) => (q.tags.length ? sorted(q) : ['']).map(t => [...lead(q, i), t, t.split(' / ')[0], ...tail(q)])));
   sheet(L`Column per tag`, [...leadC, ...tags.map(t => [path.get(t.id), 14]), ...tailC], qs.map((q, i) => [...lead(q, i), ...tags.map(t => q.tags.includes(t.id) ? 1 : 0), ...tail(q)]));
   const counts = S.tagCounts(p, coder);
-  sheet(L`Tag list`, [[L`Tag`, 36], [L`Definition`, 50], [L`Highlights`, 12], [L`With sub-tags`, 14], [L`Documents`, 12], [L`Summary`, 70]], tags.map(t => { const c = counts.find(c => c.tag === t); return [path.get(t.id), t.definition, c.count, c.withSub, c.docs, t.summary]; }));
-  sheet(L`Documents`, [[L`Document`, 32], [L`Type`, 10], [L`Words`, 10], [L`Highlights`, 12], ...attrs.map(a => [a, 16]), [L`Summary`, 70], [L`Notes`, 40]], p.docs.map(d => [d.name, L(d.kind), d.text ? S.tokenize(d.text).length : null, S.quotesOf(p, coder).filter(q => q.docId === d.id).length, ...attrs.map(a => num(d.attrs?.[a] ?? '')), d.summary, d.notes]));
+  sheet(L`Tag list`, [[L`Tag`, 36], [L`Definition`, 50], [L`Highlights`, 12], [L`With sub-tags`, 14], [L`Documents`, 12], [L`Summary`, 70], ...sumC], tags.map(t => { const c = counts.find(c => c.tag === t); return [path.get(t.id), t.definition, c.count, c.withSub, c.docs, t.summary, ...mark(t.summaryAI, anyS)]; }));
+  sheet(L`Documents`, [[L`Document`, 32], [L`Type`, 10], [L`Words`, 10], [L`Highlights`, 12], ...attrs.map(a => [a, 16]), [L`Summary`, 70], ...sumC, [L`Notes`, 40]], p.docs.map(d => [d.name, L(d.kind), d.text ? S.tokenize(d.text).length : null, S.quotesOf(p, coder).filter(q => q.docId === d.id).length, ...attrs.map(a => num(d.attrs?.[a] ?? '')), d.summary, ...mark(d.summaryAI, anyS), d.notes]));
   if (!stats) return wb.xlsx.writeBuffer().then(b => new Blob([b], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
 
   const who = coder ? L` Highlights by ${coder} only.` : '';
