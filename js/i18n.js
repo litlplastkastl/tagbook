@@ -22,6 +22,7 @@ const one = s => /^1 /.test(s); // "1 documento" or "12 documentos"
 
 const ES = {
   /* home */
+  'Privacy': 'Privacidad', 'More from Orbinivo': 'Más de Orbinivo', 'by': 'de', 'Tagbook is a free research tool from Orbinivo.': 'Tagbook es una herramienta de investigación gratis de Orbinivo.', 'https://orbinivo.com/privacy': 'https://orbinivo.com/privacy?lang=es',
   'Highlight, tag and make sense of your material': 'Destaca, etiqueta y dale sentido a tu material',
   'Interviews, articles, survey answers, images and recordings. Your documents stay in the folder you choose. Nothing is uploaded to Tagbook.': 'Entrevistas, artículos, respuestas de encuestas, imágenes y grabaciones. Tus documentos se quedan en la carpeta que escojas. Nada se sube a Tagbook.',
   'Continue “{0}”': 'Continuar “{0}”', 'New project': 'Proyecto nuevo', 'Open project folder': 'Abrir carpeta de proyecto', 'Open a copy (.zip)': 'Abrir una copia (.zip)', 'Try it with a sample project': 'Probar con un proyecto de ejemplo',

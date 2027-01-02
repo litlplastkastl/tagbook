@@ -16,12 +16,14 @@ export const ui = { view: 'docs', docId: null, active: null, info: innerWidth > 
 let body, viewer, statusEl, undoBtn, redoBtn, sideDocs, sideTags, infoEl, pop, center;
 
 /* ---------- home ---------- */
+const logo = () => h('img', { src: 'css/orbinivo.svg', alt: 'Orbinivo' });
+const strip = () => { document.querySelector('#strip .more').textContent = L`More from Orbinivo`; }; strip(); // the yellow strip on every screen
 const openRecent = async r => { r.kind === 'folder' ? await store.openFolder(r.handle) : await store.openBrowser(r.id); start(); };
 async function home() {
   document.title = 'Tagbook'; closePop(); viewer?.close(); const recents = await store.recents();
   const open = guard(openRecent);
   fill(root, h('div', { class: 'home' }, h('main', {},
-    h('div', {}, h('div', { class: 'brand', style: { marginBottom: '20px' } }, h('span', { class: 'mark' }), 'Tagbook', h('span', { class: 'grow' }), langSwitch(changeLang)), h('h1', {}, L`Highlight, tag and make sense of your material`),
+    h('div', {}, h('div', { class: 'brand first' }, h('span', { class: 'mark' }), h('div', { class: 'grow' }, h('b', {}, 'Tagbook'), h('span', { class: 'by' }, L`by`, logo())), langSwitch(changeLang)), h('h1', {}, L`Highlight, tag and make sense of your material`),
       h('p', { class: 'lead' }, L`Interviews, articles, survey answers, images and recordings. Your documents stay in the folder you choose. Nothing is uploaded to Tagbook.`)), waitingNote(home),
     h('div', { class: 'row' }, recents[0] && h('button', { class: 'btn primary', onclick: () => open(recents[0]) }, L`Continue “${recents[0].name}”`), h('button', { class: recents[0] ? 'btn' : 'btn primary', onclick: guard(newProject) }, L`New project`), canUseFolders && h('button', { class: 'btn', onclick: guard(async () => { await store.openFolder(await window.showDirectoryPicker({ mode: 'readwrite' })); start(); }) }, L`Open project folder`),
       h('button', { class: 'btn', onclick: guard(openCopy) }, L`Open a copy (.zip)`), h('button', { class: 'btn quiet', onclick: guard(sample) }, L`Try it with a sample project`)),
@@ -30,7 +32,8 @@ async function home() {
       h('button', { class: 'btn quiet', onclick: guard(async () => {
         if (r.kind === 'folder') { await store.forget(r.id); return home(); }
         if (await confirmBox(L`Delete this project?`, L`“${r.name}” is stored only in this browser. Deleting it removes its documents, highlights and tags for good.`, L`Delete project`)) { await store.deleteBrowserProject(r.id); home(); }
-      }) }, r.kind === 'folder' ? L`Remove from list` : L`Delete`))))), guide())));
+      }) }, r.kind === 'folder' ? L`Remove from list` : L`Delete`))))), guide(), h('footer', { class: 'maker' }, h('a', { href: 'https://orbinivo.com/', target: '_blank', rel: 'noopener' }, logo()), h('span', {}, L`Tagbook is a free research tool from Orbinivo.`),
+      h('a', { href: L`https://orbinivo.com/privacy`, target: '_blank', rel: 'noopener' }, L`Privacy`), h('a', { href: 'mailto:info@orbinivo.com' }, 'info@orbinivo.com')))));
 }
 const step = (title, ...text) => h('li', {}, h('b', {}, title), h('p', {}, ...text)), b = t => h('b', {}, t);
 const drop = (title, hint, ...inside) => h('details', {}, h('summary', {}, h('b', {}, title), h('span', { class: 'small' }, hint)), ...inside);
@@ -62,7 +65,7 @@ async function sample() { if (!store.me) store.setMe(L`Me`); const { makeSample 
 
 /* ---------- language ---------- */
 async function changeLang(l) { // draws the page again in the new language, at the same spot
-  closePop(); setLang(l); retellOffline();
+  closePop(); setLang(l); strip(); retellOffline();
   if (!store.project) { const open = [...root.querySelectorAll('.guide details')].map(x => x.open), y = root.querySelector('.home').scrollTop; await home(); root.querySelectorAll('.guide details').forEach((x, i) => { x.open = open[i]; }); root.querySelector('.home').scrollTop = y; }
   else {
     const y = body.scrollTop, v = viewer && { top: viewer.host.scrollTop, zoom: viewer.zoom, at: viewer.media?.currentTime, region: viewer.regionMode }; shell(); body.scrollTop = y;

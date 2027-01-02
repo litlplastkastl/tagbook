@@ -1,15 +1,16 @@
 // The CACHE and FILES lines are kept up to date by tools/offline.py. Do not edit those by hand.
 // Keeps a complete copy of the program in the browser. Projects are never touched here.
-const CACHE = 'tagbook-008f6353331f', FILES = {
- "./": "sha256-TrWUzuhOK3Ja4/yG3jDDxPjtB1QLLVy1a7d6CLUvkBE=",
- "css/app.css": "sha256-KhaAT2bGa/luVS1t8CU8jfy6iee/EN5Q7+9bbwPEB2c=",
+const CACHE = 'tagbook-b3c4c7ea58ab', FILES = {
+ "./": "sha256-Ozh9U9q5Z9c+EoZifqCRJ+QggfFAryDd8Cm27ZSfuhs=",
+ "css/app.css": "sha256-QStTTXG/4eWJBd+NegrYYg3c3pgSizI3KgjvELh2O30=",
+ "css/orbinivo.svg": "sha256-NOmZyMeKHU7+kXCCx3oFto12RAaQ0MtwQF3WYiYhMyI=",
  "js/ai.js": "sha256-dB+AK873SkvuIhQ4/Knxecaw52rte2ic6TuBxWG91SA=",
- "js/app.js": "sha256-ioXJyKqHcYTl2WXUw/HVEzUsLSrDO0xx3MtfgZfO8Y4=",
+ "js/app.js": "sha256-fb5qlhIEeFCKFigxXCEh0NhHciOKQUjAs/sxfJ0SboE=",
  "js/charts.js": "sha256-EzEQnWah3mosLPt8T45+H0WmI/VTxe1A+TE3I+bLRJs=",
  "js/cite.js": "sha256-cm3TH29NclFN+eh2DfFmKh3NbZBUqEaQD3k2ZvYdkwQ=",
  "js/clip.js": "sha256-CsUJUWwX4yMEYxdJ5QHqVZn7hVzK1PmgM1LLYEgudtU=",
  "js/excel.js": "sha256-BcnQxII55AuGZQG+2Wd0qJeUCLs5nirrmVHsoSXumq4=",
- "js/i18n.js": "sha256-G0EQJBghB6kSBB3iYjVj+UYtDe3F1zJ7mA1dJC5qHxA=",
+ "js/i18n.js": "sha256-f2QSfz+nIbxzIv/ZJU5g9jmNTOdWmSfpWFUSTkNL4Bk=",
  "js/importers.js": "sha256-QYnUfu2QqfyhFJ2qmQz6pRZDp+QZbqW06cq8EgbYSSA=",
  "js/offline.js": "sha256-QNwRMYjy7Q3iITmZrHpUwKOoQ4p62gFFEdJGBhWkW2U=",
  "js/report.js": "sha256-Q1qC9GKZ4LrRRGqQx5JWucjITg4fsyThIerFhAbPojo=",
