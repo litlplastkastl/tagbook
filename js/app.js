@@ -20,7 +20,7 @@ const logo = () => h('img', { src: 'css/orbinivo.svg', alt: 'Orbinivo' });
 const strip = () => { document.querySelector('#strip .more').textContent = L`More from Orbinivo`; }; strip(); // the yellow strip on every screen
 const openRecent = async r => { r.kind === 'folder' ? await store.openFolder(r.handle) : await store.openBrowser(r.id); start(); };
 async function home() {
-  document.title = 'Tagbook'; closePop(); viewer?.close(); const recents = await store.recents();
+  document.title = 'Tagbook'; closePop(); viewer?.close(); viewer = null; const recents = await store.recents();
   const open = guard(openRecent);
   fill(root, h('div', { class: 'home' }, h('main', {},
     h('div', {}, h('div', { class: 'brand first' }, h('span', { class: 'mark' }), h('div', { class: 'grow' }, h('b', {}, 'Tagbook'), h('span', { class: 'by' }, L`by`, logo())), langSwitch(changeLang)), h('h1', {}, L`Highlight, tag and make sense of your material`),
@@ -76,7 +76,8 @@ async function changeLang(l) { // draws the page again in the new language, at t
 
 /* ---------- shell ---------- */
 function start() {
-  Object.assign(ui, { view: 'docs', docId: store.project.docs[0]?.id || null, active: null, filter: {}, stats: { tab: 'counts' }, sectionId: null, quotesFrom: 'section', quoteFind: '' }); ui.suggestions.clear(); shell(); const c = take(); if (c) guard(async () => showClip(await addClip(c)))();
+  scrolls.clear(); const last = spots().last;
+  Object.assign(ui, { view: 'docs', docId: (store.doc(last) || store.project.docs[0])?.id || null, active: null, filter: {}, stats: { tab: 'counts' }, sectionId: null, quotesFrom: 'section', quoteFind: '' }); ui.suggestions.clear(); shell(); const c = take(); if (c) guard(async () => showClip(await addClip(c)))();
 }
 function showClip(r) { // brings a page that just arrived into view, unless the person is busy with something else
   toast(r.text, { ms: 9000 }); if (document.querySelector('dialog[open]')) return; if (ui.view === 'docs') openDoc(r.docId, r.quoteId); if (r.quoteId && ui.view === 'docs') guard(jump)({ quoteId: r.quoteId });
@@ -101,9 +102,10 @@ async function conflict() {
   if (r === 'mine') await store.overwrite(); else if (r === 'theirs') await store.reload();
 }
 export function go(view, opts = {}) {
-  closePop(); if (view !== 'docs') { viewer?.close(); viewer = null; } ui.view = view; Object.assign(ui, opts);
+  closePop(); viewer?.keep?.(); if (body.firstChild) scrolls.set(ui.view, parts().map(x => x.scrollTop)); if (view !== 'docs') { viewer?.close(); viewer = null; } ui.view = view; Object.assign(ui, opts);
   for (const b of root.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === view);
   body.scrollTop = 0; ({ docs: docsView, tags: tagsView, quotes: quotesView, stats: statsView, write: writeView, report: reportView })[view](body);
+  const at = scrolls.get(view), now = parts(); if (at?.length === now.length && (view === 'docs' || !Object.keys(opts).length)) now.forEach((x, i) => { x.scrollTop = at[i]; });
 }
 export async function jump(ref) { // to a highlight, or to a cited place in a document
   const q = ref.quoteId ? store.quote(ref.quoteId) : null, docId = q ? q.docId : ref.docId; if (!store.doc(docId)) return toast(L`That passage is no longer in the project.`);
@@ -122,11 +124,22 @@ export const refresh = () => { const y = body.scrollTop; ({ tags: tagsView, quot
 /* ---------- documents ---------- */
 function docsView(el) {
   sideDocs = h('div', { class: 'scroll' }); sideTags = h('div', { class: 'scroll' }); infoEl = h('aside', { class: 'side info' }); center = h('div', { class: 'center' });
-  const f1 = h('input', { type: 'search', placeholder: L`Find a document`, value: ui.find, oninput: e => { ui.find = e.target.value; drawSide(); } }), web = h('div', { class: 'find' }, h('button', { class: 'btn quiet', title: 'Tagbook Web Clipper', onclick: guard(async () => { const r = await webDialog(); if (r) showClip(r); }) }, L`Add from the web`));
+  const f1 = h('input', { type: 'search', placeholder: L`Find a document`, value: ui.find, oninput: e => { ui.find = e.target.value; drawSide(); } }), web = h('div', { class: 'find' }, h('button', { class: 'btn web', title: 'Tagbook Web Clipper', onclick: guard(async () => { const r = await webDialog(); if (r) showClip(r); }) }, L`Add from the web`));
   fill(el, h('div', { class: 'work' }, h('nav', { class: 'side' }, h('section', {}, h('header', {}, h('h3', {}, L`Documents`), h('button', { class: 'btn', onclick: guard(() => addFiles()) }, L`Add files`)), store.project.docs.length > 8 && h('div', { class: 'find' }, f1), sideDocs, web),
     h('section', {}, h('header', {}, h('h3', {}, L`Tags`), h('button', { class: 'btn quiet', onclick: guard(newTag) }, L`New tag`)), sideTags)), center, infoEl));
   drawSide(); openDoc(ui.docId, ui.active);
 }
+/* ---------- keeping your place ---------- */
+const scrolls = new Map(), spotKey = () => `tagbookSpots:${store.project.id}`; // where each tab was, and where each document was (also kept for the next visit)
+const spots = () => { try { return JSON.parse(localStorage[spotKey()] || '{}'); } catch { return {}; } };
+const parts = () => [body, ...body.querySelectorAll('.side,.scroll,.center,.center>*')].filter(x => x !== viewer?.host);
+function keepSpot(v, host, id) { // the place is a share of the height, so it holds when the window or the side panel changes size
+  const all = spots(), was = all.docs?.[id], key = spotKey(); let live = false, t; if (was?.zoom && v.zoom !== was.zoom) v.zoom = was.zoom;
+  const save = () => { clearTimeout(t); t = null; if (!live || viewer !== v || !host.isConnected || !v.wrap?.offsetHeight) return; const s = spots(), docs = s.docs || {}; delete docs[id]; docs[id] = { y: host.scrollTop / v.wrap.offsetHeight, zoom: v.zoom, at: v.media?.currentTime || undefined }; for (const k of Object.keys(docs).slice(0, -300)) delete docs[k]; try { localStorage[key] = JSON.stringify({ last: id, docs }); } catch { /* not remembered */ } };
+  v.keep = save; host.addEventListener('scroll', () => { t ||= setTimeout(save, 250); }, { passive: true });
+  v.ready = v.ready.then(() => { if (viewer !== v) return; if (was) { host.scrollTop = was.y * v.wrap.offsetHeight; if (was.at) v.seek(was.at, false); } live = true; save(); });
+}
+addEventListener('pagehide', () => viewer?.keep?.());
 const KIND = { text: 'TEXT', pdf: 'PDF', image: 'IMG', audio: 'AUD', video: 'VID' };
 function drawSide() {
   const p = store.project, n = new Map(); for (const q of p.quotes) n.set(q.docId, (n.get(q.docId) || 0) + 1);
@@ -140,7 +153,7 @@ function drawSide() {
 async function newTag() { const n = await prompt(L`New tag`, L`Tag name`, '', { ok: L`Create tag`, help: L`Type “Barriers / Cost” to put Cost under Barriers.` }); if (n) store.edit(() => store.makeTag(n)); }
 
 function openDoc(id, active = null) {
-  closePop(); ui.docId = id; ui.active = active; const d = store.doc(id); drawSide(); drawInfo(); viewer?.close(); viewer = null;
+  closePop(); ui.docId = id; ui.active = active; const d = store.doc(id); viewer?.keep?.(); drawSide(); drawInfo(); viewer?.close(); viewer = null;
   if (!d) {
     fill(center, h('div', { class: 'empty', style: { margin: 'auto' } }, h('h2', { style: { color: 'var(--ink)', marginBottom: '8px' } }, L`Add your first documents`), h('p', { style: { marginBottom: '16px' } }, L`Word, PDF, text, spreadsheets, images, audio and video all work. Then select any passage to tag it.`), h('button', { class: 'btn primary', onclick: guard(() => addFiles()) }, L`Add files`))); return;
   }
@@ -156,7 +169,7 @@ function openDoc(id, active = null) {
     select: (sel, rect) => { ui.active = null; paint(sel); openPop({ sel, rect }); }, pick: (qid, rect) => { ui.active = qid; paint(); openPop({ id: qid, rect }); }, none: () => { closePop(); if (ui.active) { ui.active = null; paint(); } },
   });
   viewer.regionMode = d.kind === 'image' || !!d.scanned; viewer.quotes = store.project.quotes.filter(q => q.docId === id); viewer.active = active;
-  viewer.ready = viewer.open(d, () => store.place.getFile(d.file)).catch(fail); mode();
+  viewer.ready = viewer.open(d, () => store.place.getFile(d.file)).catch(fail); mode(); keepSpot(viewer, host, id);
 }
 function paint(pending) { viewer?.show(store.project.quotes.filter(q => q.docId === ui.docId), ui.active, pending || null); }
 
