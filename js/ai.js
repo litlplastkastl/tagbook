@@ -1,6 +1,7 @@
 // Optional help from Claude. Nothing here runs unless AI is switched on for the open project and the person has added their own key.
 import { clean, locate, loadModule } from './util.js';
 import { quoteText } from './excel.js';
+import { tidy } from './fix.js';
 import { L } from './i18n.js';
 
 export const MODELS = [
@@ -55,7 +56,7 @@ export async function suggestTags(store, doc, signal) {
   for (const s of JSON.parse(text).suggestions) {
     const at = locate(doc.text, s.quote, last) || locate(doc.text, s.quote); // keep only passages that are really in the document
     if (!at || !s.tags.length) { lost.push(s); continue; }
-    last = at[0]; out.push({ start: at[0], end: at[1], text: doc.text.slice(...at), tags: [...new Set(s.tags.map(clean).filter(Boolean))], reason: s.reason });
+    last = at[0]; const cut = tidy(doc, { type: 'text', start: at[0], end: at[1], text: doc.text.slice(...at) }); out.push({ start: at[0], end: at[1], text: cut.text, cuts: cut.cuts, tags: [...new Set(s.tags.map(clean).filter(Boolean))], reason: s.reason });
   }
   return { suggestions: out, lost: lost.length, cost };
 }

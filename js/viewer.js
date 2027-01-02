@@ -1,6 +1,7 @@
 // Shows a document and draws highlights, with tags in the margin beside them.
 import { h, fill, fmtTime, debounce, clean } from './util.js';
 import { pdfjs, pageString } from './importers.js';
+import { pieces } from './fix.js';
 import { L } from './i18n.js';
 
 // Make el's children match list, touching only what differs.
@@ -154,6 +155,7 @@ export class Viewer {
 
   /* ---- drawing ---- */
   rects(q) {
+    if (q.cuts?.length) return pieces(q).flatMap(([start, end]) => this.rects({ type: 'text', start, end }));
     if (q.type === 'area') { const pg = this.sheet.querySelector(`[data-page="${q.page}"]`); if (!pg) return []; const r = pg.getBoundingClientRect(); return [new DOMRect(r.left + q.x * r.width, r.top + q.y * r.height, q.w * r.width, q.h * r.height)]; }
     if (q.type !== 'text') return [];
     let lo = 0, hi = this.segs.length; while (lo < hi) { const m = (lo + hi) >> 1; this.segs[m].e <= q.start ? lo = m + 1 : hi = m; }
@@ -171,7 +173,7 @@ export class Viewer {
     const measure = q => this.rects(q).map(r => ({ left: r.left - o.left, top: r.top - o.top, width: r.width, height: r.height, bottom: r.bottom - o.top }));
     const paint = (q, rs, cls, color) => rs.map(r => { const el = h('div', { class: `hl ${q.type} ${cls}`, style: { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', '--c': color } }); el.dataset.q = q.id || ''; return el; });
     for (const q of this.quotes) { // only highlights that changed are built again
-      const look = this.cb.look(q), on = q.id === this.active, spot = JSON.stringify([q.type, q.start, q.end, q.page, q.rect, q.x, q.y, q.w, q.h]), sig = JSON.stringify([spot, on, look.color, look.star, look.note, look.tags.map(t => [t.name, t.color])]);
+      const look = this.cb.look(q), on = q.id === this.active, spot = JSON.stringify([q.type, q.start, q.end, q.cuts, q.page, q.rect, q.x, q.y, q.w, q.h]), sig = JSON.stringify([spot, on, look.color, look.star, look.note, look.tags.map(t => [t.name, t.color])]);
       let l = old.get(q.id);
       if (l?.sig !== sig) { const rs = l?.spot === spot ? l.rs : measure(q); l = { q, look, sig, spot, rs, on, marks: paint(q, rs, on ? 'active' : '', look.color), top: Math.min(...rs.map(r => r.top)), bottom: Math.max(...rs.map(r => r.bottom)) }; }
       next.set(q.id, l); marks.push(...l.marks); if (l.rs.length) lines.push(l);

@@ -9,6 +9,7 @@ import { offlineNote, startOffline, retellOffline } from './offline.js';
 import { ai, MODELS, suggestTags, summarizeDoc, roughCost } from './ai.js';
 import { writeView, refreshWrite, sections, inSection, putIn, addSection, sourceRow } from './write.js';
 import { receive, listen, take, waitingNote, addClip, webDialog, pageLink } from './clip.js';
+import { tidy, fixable, fixDialog } from './fix.js';
 import { tagsView, quotesView, statsView, reportView, exportDialog, summaryBox } from './views.js';
 
 const root = document.getElementById('app');
@@ -166,7 +167,7 @@ function openDoc(id, active = null) {
     h('button', { class: 'btn quiet' + (ui.info ? ' on' : ''), onclick: e => { ui.info = !ui.info; e.currentTarget.classList.toggle('on', ui.info); drawInfo(); } }, L`Details`)), host);
   viewer = new Viewer(host, {
     look: q => { const tags = q.tags.map(t => store.tag(t)).filter(Boolean); return { tags, color: tags[0]?.color || '#8a9a96', star: q.star, note: q.comment }; },
-    select: (sel, rect) => { ui.active = null; paint(sel); openPop({ sel, rect }); }, pick: (qid, rect) => { ui.active = qid; paint(); openPop({ id: qid, rect }); }, none: () => { closePop(); if (ui.active) { ui.active = null; paint(); } },
+    select: (sel, rect) => { tidy(d, sel); ui.active = null; paint(sel); openPop({ sel, rect }); }, pick: (qid, rect) => { ui.active = qid; paint(); openPop({ id: qid, rect }); }, none: () => { closePop(); if (ui.active) { ui.active = null; paint(); } },
   });
   viewer.regionMode = d.kind === 'image' || !!d.scanned; viewer.quotes = store.project.quotes.filter(q => q.docId === id); viewer.active = active;
   viewer.ready = viewer.open(d, () => store.place.getFile(d.file)).catch(fail); mode(); keepSpot(viewer, host, id);
@@ -193,7 +194,7 @@ function openPop({ sel, id, rect }) {
     fill(into, sections().filter(s => k && inSection(s, k)).map(s => h('span', { class: 'chip sec' }, s.title, h('button', { 'aria-label': L`Remove ${s.title}`, onclick: () => { store.edit(() => putIn(s, q(), false), { undo: false }); draw(); } }, '×'))),
       select([['', L`Add to a section…`], ...sections().filter(s => !k || !inSection(s, k)).map(s => [s.id, `${s.level === 2 ? '\u2003' : ''}${s.title}`]), ['+', L`+ New section…`]], '', guard(async v => { if (!v) return; const s = v === '+' ? await addSection() : sections().find(x => x.id === v); if (s) { if (!q()) store.edit(make); store.edit(() => putIn(s, q(), true), { undo: false }); } if (pop?.el === el) draw(); })));
     if (k && !note) { note = h('textarea', { placeholder: L`Comment`, 'aria-label': L`Comment`, value: k.comment || '' }); foot.before(note); }
-    if (k && store.coders().length > 1) foot.append(h('span', { class: 'small' }, L`by ${k.coder}`)); if (k?.suggested) foot.append(h('span', { class: 'aimark' }, L`Suggested by AI`)); const site = k && pageLink(store.doc(k.docId), k); if (site) foot.append(h('a', { class: 'btn quiet', href: site, target: '_blank', rel: 'noopener noreferrer' }, L`See it on the website`));
+    if (k && store.coders().length > 1) foot.append(h('span', { class: 'small' }, L`by ${k.coder}`)); if (k?.suggested) foot.append(h('span', { class: 'aimark' }, L`Suggested by AI`)); if ((k || sel)?.type === 'text') foot.append(h('button', { class: 'btn quiet', title: L`Erase a page header or anything else that does not belong`, onclick: guard(async () => { if (!q()) store.edit(make); const z = q(); closePop(); paint(); if (await fixDialog(store.doc(z.docId), z)) toast(L`Highlight fixed.`, { action: L`Undo`, onAction: () => store.undo() }); }) }, L`Fix text`)); const site = k && pageLink(store.doc(k.docId), k); if (site) foot.append(h('a', { class: 'btn quiet', href: site, target: '_blank', rel: 'noopener noreferrer' }, L`See it on the website`));
   };
   input.oninput = () => { cur = 0; draw(); };
   input.onkeydown = e => {
@@ -221,8 +222,9 @@ document.addEventListener('keydown', e => {
 function drawInfo() {
   if (!infoEl) return; const d = store.doc(ui.docId); infoEl.hidden = !ui.info || !d; infoEl.parentElement?.classList.toggle('noinfo', infoEl.hidden); if (infoEl.hidden || infoEl.contains(document.activeElement) && document.activeElement.matches('input,textarea')) return;
   const s = ui.suggestions.get(d.id), attrs = store.attrNames();
+  const caught = store.project.quotes.filter(q => q.docId === d.id && fixable(d, q));
   const attrRow = a => h('label', { class: 'row' }, h('span', { style: { width: '96px', overflowWrap: 'anywhere' } }, a), h('input', { class: 'grow', value: d.attrs[a] || '', list: null, onchange: e => store.edit(() => { const v = e.target.value.trim(); v ? d.attrs[a] = v : delete d.attrs[a]; }, { undo: false }) }));
-  fill(infoEl, s && suggestionBox(d, s), h('div', { class: 'stack' }, h('h3', {}, L`Details`), attrs.length ? attrs.map(attrRow) : h('p', { class: 'small' }, L`Add details such as age, site or role to compare groups in Stats.`),
+  fill(infoEl, s && suggestionBox(d, s), caught.length > 0 && h('div', { class: 'aibox' }, h('p', {}, L`${plural(caught.length, 'highlight')} caught a page header or footer.`), h('button', { class: 'btn', onclick: () => { store.edit(() => { for (const q of caught) tidy(d, q); }); toast(L`Page headers taken out.`, { action: L`Undo`, onAction: () => store.undo() }); } }, L`Take them out`)), h('div', { class: 'stack' }, h('h3', {}, L`Details`), attrs.length ? attrs.map(attrRow) : h('p', { class: 'small' }, L`Add details such as age, site or role to compare groups in Stats.`),
       h('div', { class: 'row' }, h('button', { class: 'btn', onclick: guard(async () => { const n = await prompt(L`New detail`, L`Detail name`, '', { ok: L`Add`, help: L`For example, Age, Site or Role. Every document can have its own value.` }); if (n) { store.edit(() => { d.attrs[n] ??= ''; }, { undo: false }); drawInfo(); } }) }, L`Add detail`), attrs.length > 0 && h('button', { class: 'btn quiet', onclick: guard(detailsTable) }, L`Edit as table`))),
     summaryBox({ title: L`Summary`, item: d, scope: 'doc', ai: d.text ? { chars: d.text.length, run: sig => summarizeDoc(d, sig) } : null, quotes: () => store.project.quotes.filter(q => q.docId === d.id) }),
     sourceRow(d),
@@ -245,7 +247,7 @@ async function suggest(btn, d) {
 }
 function suggestionBox(d, list) {
   const drop = s => { list.splice(list.indexOf(s), 1); if (!list.length) ui.suggestions.delete(d.id); };
-  const accept = s => { const k = s.tags.map(t => store.makeTag(t).id); store.project.quotes.push({ id: uid('q'), docId: d.id, type: 'text', start: s.start, end: s.end, text: s.text, tags: [...new Set(k)], comment: '', star: false, coder: store.me, created: new Date().toISOString(), suggested: true }); };
+  const accept = s => { const k = s.tags.map(t => store.makeTag(t).id); store.project.quotes.push({ id: uid('q'), docId: d.id, type: 'text', start: s.start, end: s.end, text: s.text, cuts: s.cuts, tags: [...new Set(k)], comment: '', star: false, coder: store.me, created: new Date().toISOString(), suggested: true }); };
   return h('div', { class: 'stack' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, L`AI suggestions (${list.length})`), h('button', { class: 'btn quiet', onclick: () => { ui.suggestions.delete(d.id); drawInfo(); paint(); } }, L`Dismiss all`)), list.map(s => h('div', { class: 'sugg' }, h('blockquote', { onclick: () => { const t = { type: 'text', start: s.start, end: s.end }; paint(t); viewer.reveal(t); }, title: L`Show in the document` }, clean(s.text).slice(0, 220) + (s.text.length > 220 ? '…' : '')),
     h('div', { class: 'row', style: { gap: '4px' } }, s.tags.map(t => { const g = store.findTag(t); return h('span', { class: 'chip', style: { '--c': g?.color || '#8a9a96' } }, g ? g.name : L`${t} (new)`, h('button', { 'aria-label': L`Leave out ${t}`, onclick: () => { s.tags = s.tags.filter(x => x !== t); if (!s.tags.length) drop(s); drawInfo(); } }, '×')); })), h('p', { class: 'small' }, s.reason),
     h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { drop(s); store.edit(() => accept(s)); } }, L`Accept`), h('button', { class: 'btn quiet', onclick: () => { drop(s); drawInfo(); } }, L`Reject`)))));

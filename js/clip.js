@@ -61,7 +61,7 @@ export async function addClip(c) {
   const d = toDoc(c), raw = typeof c.q === 'string' ? c.q.trim() : '', pick = clean(raw), only = c.mode === 'passage' && pick; let doc = d.web && store.project.docs.find(x => x.web === d.web), said = '';
   if (!doc) { doc = await store.addDoc(only ? { ...d, text: raw, partial: true } : d); said = only ? L`Passage saved from “${doc.name}”.` : L`“${doc.name}” added.`; }
   else if (!only && doc.partial) { // the full text arrives after some passages: move their highlights onto it
-    const mine = store.project.quotes.filter(q => q.docId === doc.id), spots = mine.map(q => locate(d.text, q.text)); doc.partial = undefined; store.clearUndo();
+    const mine = store.project.quotes.filter(q => q.docId === doc.id), spots = mine.map(q => q.cuts?.length ? null : locate(d.text, q.text)); doc.partial = undefined; store.clearUndo();
     if (spots.every(Boolean)) { doc.text = d.text; mine.forEach((q, i) => { [q.start, q.end] = spots[i]; q.text = d.text.slice(...spots[i]); }); } else doc.text += '\n\n' + d.text; said = L`The full text of “${doc.name}” was added.`;
   } else if (!pick) said = L`“${doc.name}” is already in this project.`;
   let at = pick && locate(doc.text, pick), q = null; if (pick && !at) { const n = doc.text.length + 2; doc.text += '\n\n' + raw; at = [n, n + raw.length]; } // a new passage, or a page that has changed since
@@ -72,7 +72,7 @@ export async function addClip(c) {
 }
 // The address of the page, scrolled to the passage in browsers that can do that.
 export function pageLink(d, q) {
-  const u = web(d?.source?.url); if (!u) return ''; const w = clean(q?.text).split(' ').filter(Boolean), e = x => encodeURIComponent(x.join(' ')).replace(/-/g, '%2D'); return w.length ? `${u}#:~:text=${w.length > 12 ? `${e(w.slice(0, 5))},${e(w.slice(-5))}` : e(w)}` : u;
+  const u = web(d?.source?.url); if (!u) return ''; const w = clean(q?.cuts?.length ? d.text.slice(q.start, q.end) : q?.text).split(' ').filter(Boolean), e = x => encodeURIComponent(x.join(' ')).replace(/-/g, '%2D'); return w.length ? `${u}#:~:text=${w.length > 12 ? `${e(w.slice(0, 5))},${e(w.slice(-5))}` : e(w)}` : u;
 }
 
 /* ---------- finding the open project ---------- */

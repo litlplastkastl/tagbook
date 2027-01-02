@@ -1,16 +1,17 @@
 // The CACHE and FILES lines are kept up to date by tools/offline.py. Do not edit those by hand.
 // Keeps a complete copy of the program in the browser. Projects are never touched here.
-const CACHE = 'tagbook-940f90a4a4d9', FILES = {
+const CACHE = 'tagbook-a8d23110d378', FILES = {
  "./": "sha256-Ozh9U9q5Z9c+EoZifqCRJ+QggfFAryDd8Cm27ZSfuhs=",
- "css/app.css": "sha256-7WapqrSZrJntwGltAZm1vQxHsLc6alV/z+8NtX8UjcE=",
+ "css/app.css": "sha256-GDT4EMfycrj06lTHlT2ARNETZokY5ibhQvgAnnZs5Pg=",
  "css/orbinivo.svg": "sha256-NOmZyMeKHU7+kXCCx3oFto12RAaQ0MtwQF3WYiYhMyI=",
- "js/ai.js": "sha256-dB+AK873SkvuIhQ4/Knxecaw52rte2ic6TuBxWG91SA=",
- "js/app.js": "sha256-Xbn4RvaFm1pCHNe183VBDY/yc/BD+cvng87gvTs6348=",
+ "js/ai.js": "sha256-HYHODmwP92qraAbYPJUtvvIjl3DUfS7l+KSXSq5o+sM=",
+ "js/app.js": "sha256-UPIHnHYerk/tBJ7xOoncwQkr6A1rtDQA0JFG02OVh3Q=",
  "js/charts.js": "sha256-EzEQnWah3mosLPt8T45+H0WmI/VTxe1A+TE3I+bLRJs=",
  "js/cite.js": "sha256-cm3TH29NclFN+eh2DfFmKh3NbZBUqEaQD3k2ZvYdkwQ=",
- "js/clip.js": "sha256-CsUJUWwX4yMEYxdJ5QHqVZn7hVzK1PmgM1LLYEgudtU=",
+ "js/clip.js": "sha256-0igdIdN4tG0WCMmnwoixR/8IMLZh23746hQLdZ/Az1M=",
  "js/excel.js": "sha256-BcnQxII55AuGZQG+2Wd0qJeUCLs5nirrmVHsoSXumq4=",
- "js/i18n.js": "sha256-f2QSfz+nIbxzIv/ZJU5g9jmNTOdWmSfpWFUSTkNL4Bk=",
+ "js/fix.js": "sha256-f+kxZLG8qQ3B+cRMRMmSD7i3hb17S9DcVDE2xbwsrhY=",
+ "js/i18n.js": "sha256-KfNcEwl6P3JDtUGUdrPumHWPQCJ4bDiSQ/otFdrPhaE=",
  "js/importers.js": "sha256-QYnUfu2QqfyhFJ2qmQz6pRZDp+QZbqW06cq8EgbYSSA=",
  "js/offline.js": "sha256-QNwRMYjy7Q3iITmZrHpUwKOoQ4p62gFFEdJGBhWkW2U=",
  "js/report.js": "sha256-Q1qC9GKZ4LrRRGqQx5JWucjITg4fsyThIerFhAbPojo=",
@@ -19,7 +20,7 @@ const CACHE = 'tagbook-940f90a4a4d9', FILES = {
  "js/store.js": "sha256-6Bm+54g/ttnHGKNOMg0UEjelDeaAtu6ocrO2mt3tZEs=",
  "js/ui.js": "sha256-OzpFY5+mviIBENlwiZ+GiRWBjzRf1lwfPlB5WlamKlo=",
  "js/util.js": "sha256-HWLPl7uiW9uxtswye7cGaOgU665BmWVHQUCfCNjWeYw=",
- "js/viewer.js": "sha256-9xaBm3ytAG5hzsDbGMzL3DO7Qt5KLXxa2RbH6OAV9cE=",
+ "js/viewer.js": "sha256-HYf4TV/77mHXlill4OSrUfZC0cGpK4NZ1MIk8CKBnC8=",
  "js/views.js": "sha256-ENlIXqUPWBa5KWvrEsEHBTOvBHvnAkJXSCmU+zIRe+s=",
  "js/write.js": "sha256-bo+PFiJP4YaryQG5eGAeAzDai9SbY4AorFe7Bwf4DIw=",
  "vendor/LICENSES.txt": "sha256-qe2eUjhTn1fWYDQ7fYYE8dkpXhDpewtNdn0KnwL+pms=",
